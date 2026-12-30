@@ -457,6 +457,16 @@ async function runImport() {
   }
 }
 
+function renderUserProfile() {
+  const local = state.session?.authMode === "none";
+  const name = local
+    ? byId("user-name").value.trim() || "Lokale gebruiker"
+    : state.session?.user?.name || "Onbekende gebruiker";
+  const connection = local ? "Lokaal" : "Tailscale";
+  byId("settings-current-user").textContent = `${name} · ${connection}`;
+  byId("settings-user-avatar").textContent = name.charAt(0).toLocaleUpperCase("nl") || "?";
+}
+
 async function loadSession() {
   state.session = await api("/api/session");
   const local = state.session.authMode === "none";
@@ -467,6 +477,7 @@ async function loadSession() {
   } else {
     byId("current-user").textContent = `${state.session.user.name} · Tailscale`;
   }
+  renderUserProfile();
 }
 
 function applyTheme(theme) {
@@ -486,6 +497,7 @@ function bindEvents() {
     const value = event.target.value.trim() || "Lokale gebruiker";
     event.target.value = value;
     storageSet("adressen-user", value);
+    renderUserProfile();
   });
   byId("add-address").addEventListener("click", () => openAddressDialog());
   byId("address-form").addEventListener("submit", saveAddress);
