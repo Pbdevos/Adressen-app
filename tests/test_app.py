@@ -189,6 +189,47 @@ class DatabaseTests(unittest.TestCase):
             "paste de adressen aan van Piet Bakker en Jan Jansen",
         )
 
+    def test_update_activities_describe_changed_fields_and_combinations(self):
+        created = self.database.create_address(self.address, "Sam")
+        category_update = dict(self.address)
+        category_update["category"] = "vrienden"
+        self.database.update_address(created["id"], category_update, "Sam")
+        self.assertEqual(
+            self.database.list_activities()[0]["summary"],
+            "paste categorieën van Jan Jansen aan",
+        )
+
+        name_update = dict(category_update)
+        name_update["first_name"] = "Janine"
+        name_update["last_name"] = "de Vries"
+        self.database.update_address(created["id"], name_update, "Sam")
+        activity = self.database.list_activities()[0]
+        self.assertEqual(activity["count"], 2)
+        self.assertEqual(
+            activity["summary"],
+            "paste namen en categorieën van Janine de Vries aan",
+        )
+
+    def test_long_update_groups_are_shortened_after_two_addresses(self):
+        with self.database.connection() as connection:
+            for index, name in enumerate(("Jan Jansen", "Piet Bakker", "Kees de Vries")):
+                self.database.record_activity(
+                    connection,
+                    "updated",
+                    None,
+                    f"{name} bijgewerkt",
+                    "Sam",
+                    f"2026-04-10T{9 + index:02d}:00:00Z",
+                    ["categorieën"],
+                )
+        activities = self.database.list_activities()
+        self.assertEqual(len(activities), 1)
+        self.assertEqual(activities[0]["count"], 3)
+        self.assertEqual(
+            activities[0]["summary"],
+            "paste categorieën van Kees de Vries, Piet Bakker en 1 meer adres aan",
+        )
+
     def test_card_and_import_groups_have_combined_summaries(self):
         with self.database.connection() as connection:
             self.database.record_activity(
@@ -276,6 +317,32 @@ class DatabaseTests(unittest.TestCase):
         address = database.get_address(1)
         self.assertEqual(address["firstName"], "Jan")
         self.assertEqual(address["category"], "overig")
+
+    def test_legacy_activities_gain_empty_update_details(self):
+        path = Path(self.tempdir.name) / "legacy-activities.db"
+        with sqlite3.connect(path) as connection:
+            connection.executescript("""
+                CREATE TABLE activities (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    action TEXT NOT NULL,
+                    address_id INTEGER,
+                    summary TEXT NOT NULL,
+                    actor TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                );
+                INSERT INTO activities(action, address_id, summary, actor, created_at)
+                VALUES ('updated', NULL, 'Jan Jansen bijgewerkt', 'Sam', '2025-01-01T00:00:00Z');
+            """)
+        database = Database(path)
+        with database.connection() as connection:
+            columns = {
+                row["name"] for row in connection.execute("PRAGMA table_info(activities)").fetchall()
+            }
+        self.assertIn("details", columns)
+        self.assertEqual(
+            database.list_activities()[0]["summary"],
+            "paste het adres aan van Jan Jansen",
+        )
 
 
 class ApiTests(unittest.TestCase):
@@ -370,7 +437,7 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(activities["activities"][0]["count"], 2)
         self.assertEqual(
             activities["activities"][0]["summary"],
-            "paste het adres aan van Jan Jansen",
+            "paste categorieën en adresgegevens van Jan Jansen aan",
         )
         self.assertEqual(activities["total"], 2)
         status, limited, _ = self.json_request("GET", "/api/activities?limit=1")

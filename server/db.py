@@ -1,10 +1,11 @@
+import json
 import re
 import sqlite3
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from .validation import display_name
+from .validation import display_name, field_value
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS addresses (
@@ -31,12 +32,21 @@ CREATE TABLE IF NOT EXISTS activities (
     action TEXT NOT NULL,
     address_id INTEGER REFERENCES addresses(id) ON DELETE SET NULL,
     summary TEXT NOT NULL,
+    details TEXT NOT NULL DEFAULT '',
     actor TEXT NOT NULL,
     created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_addresses_name ON addresses(last_name, first_name);
 CREATE INDEX IF NOT EXISTS idx_activities_created ON activities(created_at DESC);
 """
+
+UPDATE_DETAIL_GROUPS = (
+    ("namen", ("first_name", "last_name")),
+    ("categorieën", ("category",)),
+    ("adresgegevens", ("street", "house_number", "postal_code", "city")),
+    ("kerstkaartjaren", ("christmas_years",)),
+)
+UPDATE_DETAIL_LABELS = tuple(label for label, _ in UPDATE_DETAIL_GROUPS)
 
 
 class NotFoundError(Exception):
@@ -47,13 +57,33 @@ def utc_now():
     return datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
 
 
-def format_activity_list(items):
+def format_activity_list(items, truncate_addresses=False):
     items = list(dict.fromkeys(items))
+    if truncate_addresses and len(items) > 2:
+        remaining = len(items) - 2
+        noun = "adres" if remaining == 1 else "adressen"
+        return f"{items[0]}, {items[1]} en {remaining} meer {noun}"
     if len(items) < 2:
         return items[0] if items else "onbekend adres"
     if len(items) == 2:
         return f"{items[0]} en {items[1]}"
     return f"{', '.join(items[:-1])} en {items[-1]}"
+
+
+def activity_update_details(row):
+    try:
+        details = json.loads(row["details"] or "[]")
+    except (IndexError, TypeError, json.JSONDecodeError):
+        return []
+    return details if isinstance(details, list) else []
+
+
+def address_update_details(existing, data):
+    return [
+        label
+        for label, fields in UPDATE_DETAIL_GROUPS
+        if any(field_value(existing, field) != field_value(data, field) for field in fields)
+    ]
 
 
 def activity_address_name(row):
@@ -75,16 +105,47 @@ def activity_card_details(row):
     return (match.group(2), match.group(1)) if match else (row["summary"], None)
 
 
+def activity_update_summary(rows):
+    addresses = {}
+    for row in rows:
+        name = activity_address_name(row)
+        key = row["address_id"] if row["address_id"] is not None else name
+        entry = addresses.setdefault(key, {"name": name, "details": set()})
+        entry["details"].update(activity_update_details(row))
+    names = [entry["name"] for entry in addresses.values()]
+    if all(not entry["details"] for entry in addresses.values()):
+        noun = "het adres" if len(names) == 1 else "de adressen"
+        return f"paste {noun} aan van {format_activity_list(names, truncate_addresses=True)}"
+    if len(addresses) > 2:
+        labels = [
+            label for label in UPDATE_DETAIL_LABELS
+            if any(label in entry["details"] for entry in addresses.values())
+        ]
+        targets = format_activity_list(names, truncate_addresses=True)
+        return f"paste {format_activity_list(labels or ['gegevens'])} van {targets} aan"
+    grouped = {}
+    for entry in addresses.values():
+        details = tuple(
+            label for label in UPDATE_DETAIL_LABELS if label in entry["details"]
+        ) or ("gegevens",)
+        grouped.setdefault(details, []).append(entry["name"])
+    changes = []
+    for details, targets in grouped.items():
+        labels = format_activity_list(details)
+        changes.append(f"{labels} van {format_activity_list(targets)}")
+    return f"paste {format_activity_list(changes)} aan"
+
+
 def activity_group_summary(rows):
     action = rows[0]["action"]
-    if action in {"created", "updated", "deleted"}:
+    if action == "updated":
+        return activity_update_summary(rows)
+    if action in {"created", "deleted"}:
         names = [activity_address_name(row) for row in rows]
         noun = "het adres" if len(set(names)) == 1 else "de adressen"
-        names = format_activity_list(names)
+        names = format_activity_list(names, truncate_addresses=True)
         if action == "created":
             return f"voegde {noun} van {names} toe"
-        if action == "updated":
-            return f"paste {noun} aan van {names}"
         return f"verwijderde {noun} van {names}"
     if action in {"christmas_card_added", "christmas_card_removed"}:
         cards = {}
@@ -103,9 +164,10 @@ def activity_group_summary(rows):
             if action == "christmas_card_added":
                 return f"markeerde kerstkaart {year} voor {name} als verstuurd"
             return f"verwijderde de markering voor kerstkaart {year} van {name}"
+        targets = format_activity_list(targets, truncate_addresses=True)
         if action == "christmas_card_added":
-            return f"markeerde kerstkaarten als verstuurd voor {format_activity_list(targets)}"
-        return f"verwijderde kerstkaartmarkeringen voor {format_activity_list(targets)}"
+            return f"markeerde kerstkaarten als verstuurd voor {targets}"
+        return f"verwijderde kerstkaartmarkeringen voor {targets}"
     if action == "imported":
         totals = [0, 0, 0]
         for row in rows:
@@ -192,6 +254,13 @@ class Database:
                 connection.execute(
                     "ALTER TABLE addresses ADD COLUMN category TEXT NOT NULL DEFAULT 'overig'"
                 )
+            activity_columns = {
+                row["name"] for row in connection.execute("PRAGMA table_info(activities)").fetchall()
+            }
+            if "details" not in activity_columns:
+                connection.execute(
+                    "ALTER TABLE activities ADD COLUMN details TEXT NOT NULL DEFAULT ''"
+                )
 
     def years_for(self, connection, address_id):
         rows = connection.execute(
@@ -252,10 +321,20 @@ class Database:
             ]
         return addresses
 
-    def record_activity(self, connection, action, address_id, summary, actor, created_at=None):
+    def record_activity(self, connection, action, address_id, summary, actor, created_at=None, details=None):
         connection.execute(
-            "INSERT INTO activities(action, address_id, summary, actor, created_at) VALUES (?, ?, ?, ?, ?)",
-            (action, address_id, summary, actor[:150], created_at or utc_now()),
+            """
+            INSERT INTO activities(action, address_id, summary, details, actor, created_at)
+            VALUES (?, ?, ?, ?, ?, ?)
+            """,
+            (
+                action,
+                address_id,
+                summary,
+                json.dumps(details or [], ensure_ascii=False),
+                actor[:150],
+                created_at or utc_now(),
+            ),
         )
 
     def insert_address(self, connection, data, actor, created_at):
@@ -308,10 +387,19 @@ class Database:
 
     def update_address(self, address_id, data, actor):
         with self.connection() as connection:
-            self.get_in_connection(connection, address_id)
+            existing = self.get_in_connection(connection, address_id)
+            details = address_update_details(existing, data)
             now = utc_now()
             self.update_in_connection(connection, address_id, data, actor, now)
-            self.record_activity(connection, "updated", address_id, f"{display_name(data)} bijgewerkt", actor, now)
+            self.record_activity(
+                connection,
+                "updated",
+                address_id,
+                f"{display_name(data)} bijgewerkt",
+                actor,
+                now,
+                details,
+            )
             return self.get_in_connection(connection, address_id)
 
     def delete_address(self, address_id, actor):

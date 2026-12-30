@@ -91,6 +91,9 @@ class UiV02Tests(unittest.TestCase):
         self.assertIn("width: 1.65rem", avatar)
         self.assertIn("height: 1.65rem", avatar)
         self.assertIn("border-radius: 50%", self.css_rule(".user-avatar"))
+        activities = self.js.split("function renderActivities()", 1)[1].split("async function loadAddresses", 1)[0]
+        self.assertIn('avatar.classList.toggle("user-avatar-peter", firstName === "peter")', activities)
+        self.assertIn("background: #3b82f6", self.css_rule(".user-avatar-peter"))
 
     def test_settings_contain_theme_and_import_export(self):
         settings = self.html.split('id="view-settings"', 1)[1].split("</main>", 1)[0]
@@ -99,8 +102,12 @@ class UiV02Tests(unittest.TestCase):
         header = re.search(r"<header.*?</header>", self.html, re.DOTALL).group(0)
         self.assertNotIn('id="theme-select"', header)
         self.assertNotIn('id="view-transfer"', self.html)
+        self.assertNotIn("<h2>Instellingen</h2>", settings)
+        self.assertNotIn("Pas de weergave aan en beheer je adresgegevens.", settings)
+        theme = settings.split("<h3>Thema</h3>", 1)[1].split("</section>", 1)[0]
+        self.assertNotIn('class="muted"', theme)
 
-    def test_profile_has_round_initial_avatars_without_connection_details(self):
+    def test_profile_has_round_initial_avatars_and_tailscale_login(self):
         header = re.search(r"<header.*?</header>", self.html, re.DOTALL).group(0)
         self.assertIn('id="current-user-avatar"', header)
         self.assertIn('class="user-avatar user-avatar-header"', header)
@@ -126,7 +133,10 @@ class UiV02Tests(unittest.TestCase):
         self.assertIn('byId("current-user").textContent = name;', self.js)
         self.assertIn('byId("settings-current-user").textContent = name;', self.js)
         self.assertIn('byId("current-user-avatar").hidden = false;', self.js)
-        self.assertNotIn("· Tailscale", self.js)
+        self.assertIn('id="settings-user-login"', profile)
+        self.assertIn('login ? `Tailscale: ${login}` : ""', self.js)
+        self.assertIn("loginElement.hidden = !login;", self.js)
+        self.assertIn("font-size: 0.75rem", self.css_rule(".profile-login"))
         self.assertNotIn("const connection =", self.js)
 
     def test_brand_has_no_image_and_footer_has_version(self):
@@ -184,7 +194,7 @@ class UiV02Tests(unittest.TestCase):
     def test_dark_theme_is_neutral_without_green_or_blue_accents(self):
         dark = self.css.split('[data-theme="donker"] {', 1)[1].split("}", 1)[0]
         self.assert_neutral_theme("donker")
-        for value in ("#0a0a0a", "#151515", "#242424", "#f5f5f5", "#a3a3a3", "#333333"):
+        for value in ("#0a0a0a", "#1c1c1c", "#292929", "#f5f5f5", "#a3a3a3", "#3d3d3d"):
             self.assertIn(value, dark)
         self.assertIn("--tab-active-bg: #e5e5e5", dark)
         for value in ("#3b82f6", "#45b7e8", "#34d399", "#16a34a", "#12384a"):
@@ -215,7 +225,7 @@ class UiV02Tests(unittest.TestCase):
     def test_christmas_cards_are_sent_and_only_marked_in_cards_tab(self):
         self.assertIn("Wel verstuurd", self.html)
         self.assertIn("Niet verstuurd", self.html)
-        self.assertIn("in welke jaren jij een kerstkaart hebt verstuurd", self.html)
+        self.assertNotIn("in welke jaren jij een kerstkaart hebt verstuurd", self.html)
         self.assertNotIn('id="christmas-years"', self.html)
         self.assertNotIn("een kerstkaart ontvangen", self.html + self.js)
         self.assertIn('const title = makeElement("div", "address-title");', self.js)
@@ -228,6 +238,23 @@ class UiV02Tests(unittest.TestCase):
         self.assertRegex(self.css, r"\.address-title,\n\.year-badges,\n\.address-actions\s*\{\s*display: flex")
         self.assertIn("font-size: 0.75rem", self.css_rule(".year-badge"))
 
+    def test_christmas_cards_have_one_panel_and_a_dynamic_category_filter(self):
+        cards = self.html.split('id="view-cards"', 1)[1].split('id="view-settings"', 1)[0]
+        self.assertNotIn("<h2>Kerstkaarten</h2>", cards)
+        self.assertLess(cards.index('id="card-year"'), cards.index('id="card-category-filter"'))
+        self.assertIn('id="card-list" class="card-list address-list"', cards)
+        person = self.css_rule(".card-person")
+        self.assertIn("border-bottom: 1px solid var(--border)", person)
+        self.assertIn("background: transparent", person)
+        self.assertIn("border-bottom: 0", self.css_rule(".card-person:last-child"))
+        category_filter = self.js.split("function renderCardCategoryFilter()", 1)[1].split("function filteredAddresses", 1)[0]
+        self.assertIn("Object.entries(CATEGORIES)", category_filter)
+        self.assertIn("if (!present.has(value))", category_filter)
+        self.assertIn('byId("card-category-filter").addEventListener("change", renderCards)', self.js)
+        render_cards = self.js.split("function renderCards()", 1)[1].split("async function toggleYear", 1)[0]
+        self.assertIn('const category = byId("card-category-filter").value', render_cards)
+        self.assertIn("return category === \"all\" || addressCategory === category", render_cards)
+
     def test_addresses_use_one_compact_list_and_minimal_icon_actions(self):
         self.assertIn('id="address-list" class="address-list"', self.html)
         self.assertNotIn("address-grid", self.html + self.css)
@@ -238,12 +265,17 @@ class UiV02Tests(unittest.TestCase):
         self.assertIn("border-bottom: 1px solid var(--border)", card)
         self.assertNotIn("flex-direction: column", card)
         action = self.css_rule(".address-action")
-        self.assertIn("width: 2rem", action)
-        self.assertIn("height: 2rem", action)
-        self.assertIn("background: transparent", action)
-        self.assertIn('actionButton("Bewerk", "✎", "edit-action"', self.js)
-        self.assertIn('actionButton("Kopieer", "⧉", "copy-action"', self.js)
-        self.assertIn('actionButton("Verwijder", "×", "delete-action"', self.js)
+        self.assertIn("width: 2.25rem", action)
+        self.assertIn("height: 2.25rem", action)
+        self.assertIn("border: 1px solid var(--border)", action)
+        self.assertIn("border-radius: 0.45rem", action)
+        self.assertIn("background: var(--surface)", action)
+        self.assertIn('actionButton("Bewerk", "edit", "edit-action"', self.js)
+        self.assertIn('actionButton("Kopieer", "copy", "copy-action"', self.js)
+        self.assertIn('actionButton("Verwijder", "delete", "delete-action"', self.js)
+        self.assertIn("const ACTION_ICONS = {", self.js)
+        self.assertIn("glyph.innerHTML = ACTION_ICONS[icon]", self.js)
+        self.assertIn("stroke: currentColor", self.css_rule(".action-icon svg"))
         self.assertIn('button.setAttribute("aria-label", label)', self.js)
         remove = self.js.split("async function removeAddress", 1)[1].split("async function runImport", 1)[0]
         self.assertIn("window.confirm", remove)
