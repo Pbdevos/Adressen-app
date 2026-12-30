@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="nl" data-theme="licht">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#245c46">
+  <meta name="description" content="Een privé adresboek voor familie en vrienden, met kerstkaarten en activiteiten.">
+  <title>Adressen</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="/icon-192.png">
+  <link rel="stylesheet" href="/styles.css">
+  <script defer src="/app.js"></script>
+</head>
+<body>
+  <header class="app-header">
+    <div class="brand">
+      <img src="/icon-192.png" alt="" width="48" height="48">
+      <div>
+        <h1>Adressen</h1>
+        <p>Ons gedeelde adresboek</p>
+      </div>
+    </div>
+    <div class="header-controls">
+      <span id="current-user" class="user-label"></span>
+      <label id="local-user-label" class="local-user" hidden>
+        <span>Actief als</span>
+        <input id="user-name" maxlength="100" autocomplete="name" value="Lokale gebruiker">
+      </label>
+      <label class="theme-control">
+        <span>Thema</span>
+        <select id="theme-select" aria-label="Kleurthema">
+          <option value="licht">Licht</option>
+          <option value="donker">Donker</option>
+          <option value="ocean">Ocean</option>
+          <option value="warm">Warm</option>
+        </select>
+      </label>
+    </div>
+  </header>
+
+  <nav class="tabs" aria-label="Hoofdnavigatie">
+    <button type="button" class="tab active" data-view="addresses">Adressen</button>
+    <button type="button" class="tab" data-view="cards">Kerstkaarten</button>
+    <button type="button" class="tab" data-view="activity">Laatste activiteit</button>
+    <button type="button" class="tab" data-view="transfer">Import / export</button>
+  </nav>
+
+  <main>
+    <section id="view-addresses" class="view">
+      <div class="section-heading">
+        <div>
+          <h2>Adresboek</h2>
+          <p id="address-count" class="muted"></p>
+        </div>
+        <button type="button" id="add-address" class="primary">+ Nieuw adres</button>
+      </div>
+      <div class="filters" aria-label="Filters">
+        <label class="field search-field">
+          <span>Zoeken</span>
+          <input id="search" type="search" placeholder="Naam, straat, postcode of plaats" autocomplete="off">
+        </label>
+        <label class="field">
+          <span>Jaar</span>
+          <select id="year-filter"></select>
+        </label>
+        <label class="field">
+          <span>Kerstkaart</span>
+          <select id="card-filter">
+            <option value="all">Alle adressen</option>
+            <option value="with">Wel ontvangen</option>
+            <option value="without">Niet ontvangen</option>
+          </select>
+        </label>
+      </div>
+      <div id="address-list" class="address-grid"></div>
+      <div id="address-empty" class="empty-state" hidden>
+        <h3>Geen adressen gevonden</h3>
+        <p>Voeg een adres toe of wijzig de filters.</p>
+      </div>
+    </section>
+
+    <section id="view-cards" class="view" hidden>
+      <div class="section-heading">
+        <div>
+          <h2>Kerstkaarten</h2>
+          <p class="muted">Vink per adres aan welke jaren een kaart is ontvangen.</p>
+        </div>
+        <label class="field year-picker">
+          <span>Jaar</span>
+          <select id="card-year"></select>
+        </label>
+      </div>
+      <p id="card-summary" class="summary-banner"></p>
+      <div id="card-list" class="card-list"></div>
+    </section>
+
+    <section id="view-activity" class="view" hidden>
+      <div class="section-heading">
+        <div>
+          <h2>Laatste activiteit</h2>
+          <p class="muted">Wie heeft onlangs wat gewijzigd?</p>
+        </div>
+        <button type="button" id="refresh-activity" class="secondary">Vernieuwen</button>
+      </div>
+      <div id="activity-list" class="activity-list"></div>
+    </section>
+
+    <section id="view-transfer" class="view" hidden>
+      <div class="section-heading">
+        <div>
+          <h2>Import / export</h2>
+          <p class="muted">Kopieer adresgegevens als tekst of maak een back-up.</p>
+        </div>
+      </div>
+      <div class="transfer-grid">
+        <section class="panel">
+          <h3>Alles kopiëren of downloaden</h3>
+          <p class="muted">De tekstkopie is ook weer te importeren. JSON bevat bovendien de adres-ID’s.</p>
+          <div class="button-row">
+            <button type="button" id="copy-all" class="secondary">Kopieer alles als tekst</button>
+            <button type="button" id="download-json" class="secondary">Download JSON</button>
+            <button type="button" id="download-csv" class="secondary">Download CSV</button>
+            <button type="button" id="download-text" class="secondary">Download tekst</button>
+          </div>
+        </section>
+        <section class="panel">
+          <h3>Adressen plakken</h3>
+          <p class="muted">Plak JSON, CSV, TSV of tekst met labels zoals <strong>Voornaam:</strong> en <strong>Plaats:</strong>. Bestaande adressen worden bijgewerkt; kerstkaartjaren worden samengevoegd.</p>
+          <label class="field">
+            <span>Tekst om te importeren</span>
+            <textarea id="import-text" rows="12" placeholder="Voornaam: Jan&#10;Achternaam: Jansen&#10;Straat: Dorpsstraat&#10;Huisnummer: 12&#10;Postcode: 1234 AB&#10;Plaats: Amsterdam&#10;Kerstkaartjaren: 2025, 2026"></textarea>
+          </label>
+          <div class="button-row">
+            <label class="file-button secondary">
+              Kies een bestand
+              <input id="import-file" type="file" accept=".json,.csv,.txt,text/plain,text/csv,application/json" hidden>
+            </label>
+            <button type="button" id="run-import" class="primary">Importeer geplakte tekst</button>
+          </div>
+          <p id="import-result" class="import-result" aria-live="polite"></p>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="address-dialog" class="address-dialog">
+    <form id="address-form">
+      <div class="dialog-heading">
+        <h2 id="dialog-title">Nieuw adres</h2>
+        <button type="button" id="close-address" class="icon-button" aria-label="Sluiten">×</button>
+      </div>
+      <input id="address-id" type="hidden">
+      <div class="form-grid">
+        <label class="field">
+          <span>Voornaam</span>
+          <input id="first-name" maxlength="100" autocomplete="given-name">
+        </label>
+        <label class="field">
+          <span>Achternaam</span>
+          <input id="last-name" maxlength="100" autocomplete="family-name">
+        </label>
+        <label class="field wide">
+          <span>Straat</span>
+          <input id="street" maxlength="150" autocomplete="address-line1">
+        </label>
+        <label class="field">
+          <span>Huisnummer</span>
+          <input id="house-number" maxlength="30" autocomplete="address-line2">
+        </label>
+        <label class="field">
+          <span>Postcode</span>
+          <input id="postal-code" maxlength="20" autocomplete="postal-code">
+        </label>
+        <label class="field">
+          <span>Plaats</span>
+          <input id="city" maxlength="100" autocomplete="address-level2">
+        </label>
+        <label class="field wide">
+          <span>Kerstkaartjaren</span>
+          <input id="christmas-years" placeholder="Bijvoorbeeld: 2024, 2025, 2026">
+          <small>Scheiding met komma’s; laat leeg als er nog geen kaart is ontvangen.</small>
+        </label>
+      </div>
+      <p class="form-hint">Minimaal een voornaam of achternaam is nodig.</p>
+      <div class="dialog-actions">
+        <button type="button" id="cancel-address" class="secondary">Annuleer</button>
+        <button type="submit" id="save-address" class="primary">Opslaan</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <noscript><p class="noscript">Deze app heeft JavaScript nodig om adressen te tonen en te wijzigen.</p></noscript>
+</body>
+</html>
