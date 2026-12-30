@@ -11,8 +11,6 @@
   --on-primary: #ffffff;
   --accent: #e8e8e8;
   --border: #d4d4d4;
-  --panel-border: color-mix(in srgb, var(--border) 65%, transparent);
-  --divider: color-mix(in srgb, var(--border) 55%, transparent);
   --tab-active-bg: #000000;
   --tab-active-text: #ffffff;
   --danger: #b42318;
@@ -25,8 +23,8 @@
 [data-theme="donker"] {
   color-scheme: dark;
   --bg: #0d1420;
-  --surface: #111a26;
-  --surface-alt: #182333;
+  --surface: #172230;
+  --surface-alt: #1d2939;
   --text: #edf3fa;
   --muted: #9aa9bb;
   --primary: #dce8f5;
@@ -125,6 +123,8 @@
 }
 
 html {
+  --panel-border: color-mix(in srgb, var(--border) 65%, transparent);
+  --divider: color-mix(in srgb, var(--border) 55%, transparent);
   min-height: 100%;
   background: var(--bg);
 }
@@ -906,57 +906,11 @@ main {
   font-size: 0.72rem;
 }
 
-.settings-panel {
-  width: 100%;
-  max-width: none;
-  margin-bottom: 1rem;
-}
-
-.debug-option {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.75rem;
-  margin-top: 1rem;
-  cursor: pointer;
-}
-
-.debug-option input {
-  flex: 0 0 auto;
-  width: 1.2rem;
-  height: 1.2rem;
-  margin: 0.15rem 0 0;
-  padding: 0;
-  accent-color: var(--primary);
-}
-
-.debug-copy {
-  display: flex;
-  flex-direction: column;
-  gap: 0.3rem;
-}
-
-.debug-copy > span,
-.debug-status {
-  color: var(--muted);
-  font-size: 0.85rem;
-  font-weight: 400;
-  line-height: 1.45;
-}
-
-.debug-status {
-  margin: 0.75rem 0 0;
-  font-size: 0.8rem;
-}
-
 .profile-row {
   display: flex;
   align-items: center;
-  gap: 0.85rem;
-  margin-top: 0.85rem;
-  padding: 0.85rem;
-  border: 1px solid var(--panel-border);
-  border-radius: 0.6rem;
-  background: var(--surface-alt);
+  gap: 0.75rem;
+  margin-top: 0.55rem;
 }
 
 .user-avatar {
@@ -996,8 +950,8 @@ main {
 }
 
 .profile-value {
-  margin: 0.3rem 0 0;
-  padding: 0.55rem 0.75rem;
+  margin: 0.25rem 0 0;
+  padding: 0.4rem 0.65rem;
   overflow-wrap: anywhere;
   border: 1px solid var(--border);
   border-radius: 0.45rem;
@@ -1024,22 +978,12 @@ main {
   text-align: center;
 }
 
-.transfer-grid {
-  display: grid;
-  gap: 0.75rem;
-  align-items: start;
-}
-
-.import-panel {
-  padding: 0;
-}
-
 .import-summary {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  padding: 1rem 1.25rem;
+  padding: 0;
   cursor: pointer;
   list-style: none;
   font-weight: 650;
@@ -1063,11 +1007,178 @@ main {
 }
 
 .import-content {
-  padding: 0 1.25rem 1.25rem;
+  padding: 0.7rem 0 0;
 }
 
 .panel {
   padding: 1rem 1.25rem;
+}
+
+.panel h3 {
+  margin-bottom: 0.45rem;
+}
+
+.panel .button-row {
+  margin-top: 1rem;
+}
+
+.settings-panel {
+  width: 100%;
+  max-width: none;
+  margin-bottom: 0;
+  padding: 0.85rem 1rem;
+}
+
+.settings-section {
+  padding: 0.8rem 0;
+  border-top: 1px solid var(--divider);
+}
+
+.settings-section:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.settings-section:last-child {
+  padding-bottom: 0;
+}
+
+.settings-panel h3 {
+  margin-bottom: 0.5rem;
+  font-size: 1rem;
+}
+
+.settings-panel .button-row {
+  margin-top: 0.65rem;
+}
+
+.settings-description {
+  margin: 0.25rem 0 0;
+  font-size: 0.82rem;
+}
+
+.settings-status {
+  margin: 0.45rem 0 0;
+  font-size: 0.78rem;
+  line-height: 1.4;
+}
+
+.settings-status:empty {
+  display: none;
+}
+
+.settings-theme-section {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.settings-theme-section h3 {
+  margin: 0 0 0.55rem;
+}
+
+.settings-theme-section .theme-control {
+  flex: 0 1 18rem;
+}
+
+.toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  cursor: pointer;
+}
+
+.toggle-copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.12rem;
+  min-width: 0;
+}
+
+.toggle-copy > span {
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 400;
+  line-height: 1.35;
+}
+
+.toggle-control {
+  position: relative;
+  display: inline-block;
+  flex: 0 0 auto;
+  width: 2.6rem;
+  height: 1.45rem;
+}
+
+.toggle-control input {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.toggle-track {
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-alt);
+  pointer-events: none;
+  transition: background 120ms ease, border-color 120ms ease;
+}
+
+.toggle-track::after {
+  position: absolute;
+  top: 0.16rem;
+  left: 0.18rem;
+  width: 1.05rem;
+  height: 1.05rem;
+  border-radius: 50%;
+  background: var(--muted);
+  content: "";
+  transition: transform 120ms ease, background 120ms ease;
+}
+
+.toggle-control input:checked + .toggle-track {
+  border-color: var(--primary);
+  background: var(--primary);
+}
+
+.toggle-control input:checked + .toggle-track::after {
+  background: var(--on-primary);
+  transform: translateX(1.15rem);
+}
+
+.toggle-control input:focus-visible {
+  outline: none;
+}
+
+.toggle-control input:focus-visible + .toggle-track {
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.toggle-control input:disabled {
+  cursor: wait;
+}
+
+.toggle-control input:disabled + .toggle-track {
+  opacity: 0.55;
+}
+
+.push-periodic-options {
+  margin-top: 0.7rem;
+  padding-top: 0.7rem;
+  border-top: 1px solid var(--divider);
 }
 
 .tab-list,
@@ -1078,14 +1189,6 @@ main {
 .summary-banner,
 .activity-panel {
   background-image: var(--panel-gradient);
-}
-
-.panel h3 {
-  margin-bottom: 0.45rem;
-}
-
-.panel .button-row {
-  margin-top: 1rem;
 }
 
 .button-row {
@@ -1135,6 +1238,39 @@ main {
 
 .address-dialog form {
   padding: 1.4rem;
+}
+
+.push-info-dialog {
+  width: min(540px, calc(100% - 2rem));
+}
+
+.push-info-content {
+  padding: 1.25rem;
+}
+
+.push-info-list {
+  display: grid;
+  gap: 0.65rem;
+  margin: 1rem 0;
+  padding-left: 1.25rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.push-info-list li {
+  padding-left: 0.2rem;
+}
+
+.push-info-list strong {
+  color: var(--text);
+}
+
+.push-info-content .form-hint {
+  margin: 0.65rem 0 0;
+}
+
+.push-info-content .dialog-actions {
+  margin-top: 1rem;
 }
 
 .dialog-heading,
@@ -1347,6 +1483,32 @@ main {
 
   .address-heading .primary {
     padding: 0.45rem 0.6rem;
+  }
+
+  .settings-panel {
+    padding: 0.75rem 0.85rem;
+  }
+
+  .settings-theme-section {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.45rem;
+  }
+
+  .settings-theme-section h3 {
+    margin: 0;
+  }
+
+  .settings-theme-section .theme-control {
+    flex: auto;
+  }
+
+  .toggle-row {
+    gap: 0.75rem;
+  }
+
+  .push-actions button {
+    flex: 1 1 12rem;
   }
 
   .form-grid {

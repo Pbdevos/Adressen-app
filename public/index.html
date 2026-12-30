@@ -7,10 +7,10 @@
   <meta name="description" content="Een privé adresboek voor familie en vrienden, met kerstkaarten en activiteiten.">
   <title>Adressen</title>
   <link rel="manifest" href="/manifest.webmanifest">
-  <link rel="icon" href="/icon-192.png?v=1.4.0" type="image/png">
-  <link rel="apple-touch-icon" href="/icon-192.png?v=1.4.0">
-  <link rel="stylesheet" href="/styles.css?v=1.4.0">
-  <script defer src="/app.js?v=1.4.0"></script>
+  <link rel="icon" href="/icon-192.png?v=1.5.0" type="image/png">
+  <link rel="apple-touch-icon" href="/icon-192.png?v=1.5.0">
+  <link rel="stylesheet" href="/styles.css?v=1.5.0">
+  <script defer src="/app.js?v=1.5.0"></script>
 </head>
 <body>
   <div id="snowfall" class="snowfall" aria-hidden="true"></div>
@@ -96,61 +96,83 @@
     </section>
 
     <section id="view-settings" class="view" hidden>
-      <section class="panel settings-panel profile-panel" aria-labelledby="profile-heading">
-        <h3 id="profile-heading">Profiel</h3>
-        <div class="profile-row">
-          <span id="settings-user-avatar" class="user-avatar" aria-hidden="true">?</span>
-          <div class="profile-field">
-            <span>Actief als</span>
-            <p id="settings-current-user" class="profile-value">Geen gebruikersgegevens</p>
-            <p id="settings-user-login" class="profile-login" hidden></p>
+      <section class="panel settings-panel" aria-label="Instellingen">
+        <section class="settings-section profile-section" aria-labelledby="profile-heading">
+          <h3 id="profile-heading">Profiel</h3>
+          <div class="profile-row">
+            <span id="settings-user-avatar" class="user-avatar" aria-hidden="true">?</span>
+            <div class="profile-field">
+              <span>Actief als</span>
+              <p id="settings-current-user" class="profile-value">Geen gebruikersgegevens</p>
+              <p id="settings-user-login" class="profile-login" hidden></p>
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      <section class="panel settings-panel">
-        <h3>Thema</h3>
-        <label class="field theme-control">
-          <span>Kleurthema</span>
-          <select id="theme-select" aria-label="Kleurthema">
-            <option value="licht">Licht</option>
-            <option value="donker">Donker</option>
-            <option value="ocean">Ocean</option>
-            <option value="warm">Warm</option>
-            <option value="kerst">Kerst ❄</option>
-          </select>
-        </label>
-      </section>
+        <section class="settings-section settings-theme-section">
+          <h3>Thema</h3>
+          <label class="field theme-control">
+            <span>Kleurthema</span>
+            <select id="theme-select" aria-label="Kleurthema">
+              <option value="licht">Licht</option>
+              <option value="donker">Donker</option>
+              <option value="ocean">Ocean</option>
+              <option value="warm">Warm</option>
+              <option value="kerst">Kerst ❄</option>
+            </select>
+          </label>
+        </section>
 
-      <section class="panel settings-panel" aria-labelledby="debug-heading">
-        <h3 id="debug-heading">Debug</h3>
-        <label class="debug-option" for="push-debug">
-          <input id="push-debug" type="checkbox">
-          <span class="debug-copy">
-            <strong>Test pushberichten</strong>
-            <span>Bij inschakelen volgt direct een test en daarna elke 5 minuten een bericht met de tijd, ook als de app gesloten is.</span>
-          </span>
-        </label>
-        <p id="push-debug-status" class="muted debug-status" aria-live="polite">Controleren of pushmeldingen beschikbaar zijn…</p>
-      </section>
+        <section class="settings-section" aria-labelledby="push-heading">
+          <h3 id="push-heading">Pushmeldingen</h3>
+          <label class="toggle-row" for="push-enabled">
+            <span class="toggle-copy">
+              <strong>Pushmeldingen</strong>
+              <span>Sta meldingen van Adressen toe op dit apparaat.</span>
+            </span>
+            <span class="toggle-control">
+              <input id="push-enabled" type="checkbox" role="switch">
+              <span class="toggle-track" aria-hidden="true"></span>
+            </span>
+          </label>
+          <p id="push-status" class="muted settings-status" aria-live="polite">Controleren of pushmeldingen beschikbaar zijn…</p>
+          <div id="push-periodic-options" class="push-periodic-options" hidden>
+            <label class="toggle-row toggle-row-secondary" for="push-periodic">
+              <span class="toggle-copy">
+                <strong>Automatische test elke 5 minuten</strong>
+                <span>Ontvang een testbericht met de tijd, ook als de app gesloten is.</span>
+              </span>
+              <span class="toggle-control">
+                <input id="push-periodic" type="checkbox" role="switch">
+                <span class="toggle-track" aria-hidden="true"></span>
+              </span>
+            </label>
+            <p id="push-periodic-status" class="muted settings-status" aria-live="polite"></p>
+          </div>
+          <div class="button-row push-actions">
+            <button type="button" id="push-info" class="secondary small">Wanneer ontvang ik meldingen?</button>
+            <button type="button" id="push-test" class="secondary small" disabled>Test pushmelding</button>
+          </div>
+          <p id="push-test-status" class="muted settings-status" aria-live="polite"></p>
+        </section>
 
-      <div class="transfer-grid">
-        <section class="panel">
-          <h3>Alles kopiëren of downloaden</h3>
-          <p class="muted">De tekstkopie is ook weer te importeren. De Excel-export opent direct in Excel of LibreOffice.</p>
+        <section class="settings-section">
+          <h3>Adressen kopiëren of downloaden</h3>
+          <p class="muted settings-description">De tekstkopie is ook weer te importeren. De Excel-export opent direct in Excel of LibreOffice.</p>
           <div class="button-row">
             <button type="button" id="copy-all" class="secondary">Kopieer alles als tekst</button>
             <button type="button" id="download-xlsx" class="secondary">Download Excel</button>
             <button type="button" id="download-text" class="secondary">Download tekst</button>
           </div>
         </section>
-        <details id="import-panel" class="panel import-panel">
+
+        <details id="import-panel" class="settings-section import-panel">
           <summary class="import-summary">
             <span class="import-title">Adressen plakken</span>
             <span class="import-chevron" aria-hidden="true">▾</span>
           </summary>
           <div class="import-content">
-            <p class="muted">Plak JSON, CSV, TSV of tekst met labels zoals <strong>Voornaam:</strong> en <strong>Plaats:</strong>. Bestaande adressen worden bijgewerkt; kerstkaartjaren worden samengevoegd.</p>
+            <p class="muted settings-description">Plak JSON, CSV, TSV of tekst met labels zoals <strong>Voornaam:</strong> en <strong>Plaats:</strong>. Bestaande adressen worden bijgewerkt; kerstkaartjaren worden samengevoegd.</p>
             <label class="field">
               <span>Tekst om te importeren</span>
               <textarea id="import-text" rows="12" placeholder="Voornaam: Jan&#10;Achternaam: Jansen&#10;Straat: Dorpsstraat&#10;Huisnummer: 12&#10;Postcode: 1234 AB&#10;Plaats: Amsterdam&#10;Categorie: familie&#10;Kerstkaartjaren: 2025, 2026"></textarea>
@@ -165,11 +187,11 @@
             <p id="import-result" class="import-result" aria-live="polite"></p>
           </div>
         </details>
-      </div>
+      </section>
     </section>
   </main>
 
-  <footer class="app-footer">Versie v1.4.0</footer>
+  <footer class="app-footer">Versie v1.5.0</footer>
 
   <dialog id="address-dialog" class="address-dialog">
     <form id="address-form">
@@ -218,6 +240,25 @@
         <button type="submit" id="save-address" class="primary">Opslaan</button>
       </div>
     </form>
+  </dialog>
+
+  <dialog id="push-info-dialog" class="address-dialog push-info-dialog" aria-labelledby="push-info-title">
+    <div class="push-info-content">
+      <div class="dialog-heading">
+        <h2 id="push-info-title">Wanneer ontvang ik meldingen?</h2>
+        <button type="button" id="close-push-info" class="icon-button" aria-label="Sluiten">×</button>
+      </div>
+      <ul class="push-info-list">
+        <li><strong>Direct:</strong> met <strong>Test pushmelding</strong> verstuur je eenmalig een test naar dit apparaat.</li>
+        <li><strong>Automatisch:</strong> zet je ook <strong>Automatische test elke 5 minuten</strong> aan, dan volgt de eerste test zo snel mogelijk en daarna elke vijf minuten een nieuwe test.</li>
+        <li><strong>Uit:</strong> als pushmeldingen volledig uitstaan, verstuurt de app geen meldingen en wordt het abonnement voor dit apparaat verwijderd.</li>
+      </ul>
+      <p class="form-hint">Automatische tests werken ook als de app gesloten is. De app verstuurt momenteel alleen testmeldingen, geen berichten over adreswijzigingen. De instellingen gelden per browser en apparaat.</p>
+      <p class="form-hint">Web Push vereist HTTPS en browsertoestemming. Op iOS moet je de app eerst aan het beginscherm toevoegen.</p>
+      <div class="dialog-actions">
+        <button type="button" id="confirm-push-info" class="primary">Sluiten</button>
+      </div>
+    </div>
   </dialog>
 
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>

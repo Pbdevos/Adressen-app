@@ -9,6 +9,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
+from pywebpush import WebPushException
+
 from .db import Database, NotFoundError
 from .formats import addresses_to_text, addresses_to_xlsx, parse_import_text
 from .push import PushService, normalize_push_subscription, push_owner
@@ -216,6 +218,9 @@ def make_handler(config, database, push_service):
             if parts == ["api", "push", "subscription"]:
                 self.handle_push_subscription(actor)
                 return
+            if parts == ["api", "push", "test"]:
+                self.handle_push_test(actor)
+                return
             if parts == ["api", "addresses"]:
                 self.handle_addresses_collection(query, actor)
                 return
@@ -257,6 +262,35 @@ def make_handler(config, database, push_service):
                 **push_service.status(subscription),
             })
 
+        def handle_push_test(self, actor):
+            if self.command != "POST":
+                raise ApiError(405, "Methode niet toegestaan.")
+            body = self.read_json()
+            endpoint = body.get("endpoint") if isinstance(body, dict) else None
+            if not isinstance(endpoint, str) or not endpoint or len(endpoint) > 4096:
+                raise ApiError(400, "Geef een geldige push-endpoint op.")
+            owner = push_owner(actor)
+            subscription = database.get_push_subscription(endpoint, owner)
+            if subscription is None:
+                raise ApiError(404, "Schakel eerst pushmeldingen in voor dit apparaat.")
+            try:
+                result = push_service.send_now(subscription)
+            except WebPushException as error:
+                if error.status_code in (404, 410):
+                    database.delete_push_subscription(endpoint, owner)
+                    raise ApiError(
+                        410,
+                        "Dit pushabonnement is verlopen. Zet pushmeldingen uit en weer aan.",
+                    ) from error
+                raise ApiError(
+                    502, "De pushdienst heeft de testmelding niet geaccepteerd."
+                ) from error
+            except Exception as error:
+                raise ApiError(
+                    502, "De testmelding kon niet worden verstuurd. Probeer het opnieuw."
+                ) from error
+            self.send_json(200, result)
+
         def handle_push_subscription(self, actor):
             owner = push_owner(actor)
             if self.command == "PUT":
@@ -280,7 +314,7 @@ def make_handler(config, database, push_service):
                 if not isinstance(endpoint, str) or not endpoint or len(endpoint) > 4096:
                     raise ApiError(400, "Geef een geldige push-endpoint op.")
                 database.delete_push_subscription(endpoint, owner)
-                self.send_json(200, {"debugEnabled": False, "nextTestAt": None})
+                self.send_json(200, {"enabled": False, "debugEnabled": False, "nextTestAt": None})
                 return
             raise ApiError(405, "Methode niet toegestaan.")
 

@@ -66,7 +66,7 @@ class PushServiceTests(unittest.TestCase):
         self.assertEqual(decoded[0], 4)
         self.assertNotEqual(public_key, private_key)
 
-    def test_debug_send_is_immediate_then_repeats_after_five_minutes(self):
+    def test_periodic_send_is_immediate_then_repeats_after_five_minutes(self):
         saved = self.save_subscription()
         self.assertTrue(saved["debugEnabled"])
         now = datetime(2026, 1, 15, 12, 0, tzinfo=timezone.utc)
@@ -74,7 +74,7 @@ class PushServiceTests(unittest.TestCase):
         self.assertEqual(result, {"attempted": 1, "sent": 1})
         self.assertEqual(len(self.calls), 1)
         payload = json.loads(self.calls[0]["data"])
-        self.assertEqual(payload["title"], "Adressen debug")
+        self.assertEqual(payload["title"], "Adressen test")
         self.assertIn("13:00:00", payload["body"])
         self.assertIn("Europe/Amsterdam", payload["body"])
         self.assertEqual(payload["data"]["url"], "/")
@@ -92,13 +92,29 @@ class PushServiceTests(unittest.TestCase):
         )
         self.assertEqual(len(self.calls), 2)
 
-    def test_disabling_and_deleting_stop_future_sends(self):
+    def test_enabled_subscription_without_periodic_only_sends_a_direct_test(self):
+        saved = self.save_subscription(debug=False)
+        self.assertEqual(
+            self.service.status(saved),
+            {"enabled": True, "debugEnabled": False, "nextTestAt": None},
+        )
+        now = datetime(2026, 1, 15, 12, 0, tzinfo=timezone.utc)
+        self.assertEqual(self.service.send_due(now), {"attempted": 0, "sent": 0})
+        result = self.service.send_now(saved)
+        self.assertTrue(result["sent"])
+        self.assertIsNotNone(result["sentAt"])
+        self.assertEqual(len(self.calls), 1)
+        current = self.database.get_push_subscription(saved["endpoint"], "local")
+        self.assertIsNone(current["lastAttemptAt"])
+
+    def test_disabling_periodic_and_deleting_stop_future_sends(self):
         data = normalize_push_subscription(browser_subscription(), "Europe/Amsterdam")
         self.database.save_push_subscription(data, "local", "Sam", True)
         disabled = self.database.save_push_subscription(data, "local", "Sam", False)
         self.assertFalse(disabled["debugEnabled"])
         self.assertEqual(
-            self.service.status(disabled), {"debugEnabled": False, "nextTestAt": None}
+            self.service.status(disabled),
+            {"enabled": True, "debugEnabled": False, "nextTestAt": None},
         )
         now = datetime(2026, 1, 15, 12, 0, tzinfo=timezone.utc)
         self.assertEqual(self.service.send_due(now)["attempted"], 0)
@@ -201,6 +217,7 @@ class PushApiTests(unittest.TestCase):
         status, config = self.request("GET", "/api/push/config")
         self.assertEqual(status, 200)
         self.assertTrue(config["publicKey"])
+        self.assertFalse(config["enabled"])
         self.assertFalse(config["debugEnabled"])
         self.assertNotIn("privateKey", config)
         subscription = browser_subscription()
@@ -217,20 +234,76 @@ class PushApiTests(unittest.TestCase):
             "timeZone": "Europe/Amsterdam",
         })
         self.assertEqual(status, 200)
+        self.assertTrue(saved["enabled"])
         self.assertTrue(saved["debugEnabled"])
         self.assertIsNotNone(saved["nextTestAt"])
         query = urlencode({"endpoint": subscription["endpoint"]})
         status, current = self.request("GET", f"/api/push/config?{query}")
         self.assertEqual(status, 200)
+        self.assertTrue(current["enabled"])
         self.assertTrue(current["debugEnabled"])
         status, deleted = self.request("DELETE", "/api/push/subscription", {
             "endpoint": subscription["endpoint"],
         })
         self.assertEqual(status, 200)
+        self.assertFalse(deleted["enabled"])
         self.assertFalse(deleted["debugEnabled"])
         status, current = self.request("GET", f"/api/push/config?{query}")
         self.assertEqual(status, 200)
+        self.assertFalse(current["enabled"])
         self.assertFalse(current["debugEnabled"])
+
+    def test_direct_test_requires_an_enabled_subscription_and_sends_once(self):
+        subscription = browser_subscription()
+        status, error = self.request("POST", "/api/push/test", {
+            "endpoint": subscription["endpoint"],
+        })
+        self.assertEqual(status, 404)
+        self.assertIn("Schakel eerst", error["error"])
+        status, saved = self.request("PUT", "/api/push/subscription", {
+            "subscription": subscription,
+            "debug": False,
+            "timeZone": "Europe/Amsterdam",
+        })
+        self.assertEqual(status, 200)
+        self.assertTrue(saved["enabled"])
+        self.assertFalse(saved["debugEnabled"])
+        calls = []
+        self.server.push_service.sender = lambda **kwargs: calls.append(kwargs)
+        status, result = self.request("POST", "/api/push/test", {
+            "endpoint": subscription["endpoint"],
+        })
+        self.assertEqual(status, 200)
+        self.assertTrue(result["sent"])
+        self.assertIsNotNone(result["sentAt"])
+        self.assertEqual(len(calls), 1)
+        payload = json.loads(calls[0]["data"])
+        self.assertEqual(payload["title"], "Adressen test")
+        query = urlencode({"endpoint": subscription["endpoint"]})
+        status, current = self.request("GET", f"/api/push/config?{query}")
+        self.assertEqual(status, 200)
+        self.assertTrue(current["enabled"])
+        self.assertFalse(current["debugEnabled"])
+
+    def test_expired_direct_test_subscription_is_removed(self):
+        subscription = browser_subscription()
+        self.request("PUT", "/api/push/subscription", {
+            "subscription": subscription,
+            "debug": False,
+            "timeZone": "UTC",
+        })
+        def expired(**kwargs):
+            raise WebPushException("gone", response=SimpleNamespace(status_code=410))
+        self.server.push_service.sender = expired
+        status, error = self.request("POST", "/api/push/test", {
+            "endpoint": subscription["endpoint"],
+        })
+        self.assertEqual(status, 410)
+        self.assertIn("verlopen", error["error"])
+        query = urlencode({"endpoint": subscription["endpoint"]})
+        status, current = self.request("GET", f"/api/push/config?{query}")
+        self.assertEqual(status, 200)
+        self.assertFalse(current["enabled"])
 
 
 class PushUiTests(unittest.TestCase):
@@ -238,17 +311,33 @@ class PushUiTests(unittest.TestCase):
     def setUpClass(cls):
         cls.html = (ROOT / "public" / "index.html").read_text(encoding="utf-8")
         cls.js = (ROOT / "public" / "app.js").read_text(encoding="utf-8")
+        cls.css = (ROOT / "public" / "styles.css").read_text(encoding="utf-8")
         cls.sw = (ROOT / "public" / "sw.js").read_text(encoding="utf-8")
 
-    def test_settings_contain_debug_push_option_and_explanation(self):
+    def test_settings_contain_master_and_periodic_push_switches_and_actions(self):
         settings = self.html.split('id="view-settings"', 1)[1].split("</main>", 1)[0]
-        self.assertIn('id="debug-heading"', settings)
-        self.assertIn('id="push-debug" type="checkbox"', settings)
-        self.assertIn('id="push-debug-status"', settings)
-        self.assertIn("elke 5 minuten", settings)
+        self.assertIn('id="push-heading"', settings)
+        self.assertIn('id="push-enabled" type="checkbox" role="switch"', settings)
+        self.assertIn('id="push-periodic" type="checkbox" role="switch"', settings)
+        self.assertIn('id="push-periodic-options" class="push-periodic-options" hidden', settings)
+        self.assertIn('id="push-periodic-status"', settings)
+        self.assertIn("Automatische test elke 5 minuten", settings)
         self.assertIn("ook als de app gesloten is", settings)
-        self.assertLess(settings.index('id="theme-select"'), settings.index('id="push-debug"'))
-        self.assertLess(settings.index('id="push-debug"'), settings.index('class="transfer-grid"'))
+        self.assertIn('id="push-info"', settings)
+        self.assertIn('id="push-test"', settings)
+        self.assertLess(settings.index('id="theme-select"'), settings.index('id="push-enabled"'))
+        self.assertLess(settings.index('id="push-enabled"'), settings.index('id="push-periodic"'))
+        self.assertLess(settings.index('id="push-periodic"'), settings.index('id="copy-all"'))
+
+    def test_push_explanation_opens_in_a_dialog(self):
+        dialog = self.html.split('id="push-info-dialog"', 1)[1].split("</dialog>", 1)[0]
+        self.assertIn("Wanneer ontvang ik meldingen?", dialog)
+        self.assertIn("Direct:", dialog)
+        self.assertIn("Automatisch:", dialog)
+        self.assertIn("app gesloten is", dialog)
+        self.assertIn("alleen testmeldingen", dialog)
+        self.assertIn('byId("push-info-dialog").showModal()', self.js)
+        self.assertIn('byId("push-info-dialog").close()', self.js)
 
     def test_browser_requests_permission_and_manages_server_subscription(self):
         self.assertIn("Notification.requestPermission()", self.js)
@@ -258,8 +347,19 @@ class PushUiTests(unittest.TestCase):
         self.assertIn('method: "PUT"', self.js)
         self.assertIn('method: "DELETE"', self.js)
         self.assertIn('timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"', self.js)
-        self.assertIn('byId("push-debug").addEventListener("change", setPushDebug)', self.js)
-        self.assertIn("await loadPushDebug();", self.js)
+        self.assertIn("savePushSubscription(subscription, false)", self.js)
+        self.assertIn('byId("push-enabled").addEventListener("change", setPushEnabled)', self.js)
+        self.assertIn('byId("push-periodic").addEventListener("change", setPushPeriodic)', self.js)
+        self.assertIn('byId("push-test").addEventListener("click", testPushNotification)', self.js)
+        self.assertIn('api("/api/push/test"', self.js)
+        self.assertIn("await loadPushStatus();", self.js)
+
+    def test_push_switches_are_accessible_and_periodic_options_are_conditional(self):
+        self.assertIn("border-radius: 999px", self.css)
+        self.assertIn(".toggle-control input:checked + .toggle-track", self.css)
+        self.assertIn(".toggle-control input:focus-visible + .toggle-track", self.css)
+        self.assertIn('byId("push-periodic-options").hidden = !enabled;', self.js)
+        self.assertIn('byId("push-test").disabled = !supported || pushBusy || !enabled;', self.js)
 
     def test_service_worker_displays_push_and_opens_app_on_click(self):
         self.assertIn('self.addEventListener("push", event => {', self.sw)

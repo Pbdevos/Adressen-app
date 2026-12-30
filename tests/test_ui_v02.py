@@ -166,21 +166,29 @@ class UiV02Tests(unittest.TestCase):
         theme = settings.split("<h3>Thema</h3>", 1)[1].split("</section>", 1)[0]
         self.assertNotIn('class="muted"', theme)
 
-    def test_settings_panels_use_the_full_content_width_and_stay_in_order(self):
+    def test_settings_use_one_compact_panel_with_subtle_section_dividers(self):
         rule = self.css_rule(".settings-panel")
         self.assertIn("width: 100%", rule)
         self.assertIn("max-width: none", rule)
-        self.assertIn("margin-bottom: 1rem", rule)
+        self.assertIn("margin-bottom: 0", rule)
+        self.assertIn("padding: 0.85rem 1rem", rule)
+        section = self.css_rule(".settings-section")
+        self.assertIn("padding: 0.8rem 0", section)
+        self.assertIn("border-top: 1px solid var(--divider)", section)
         settings = self.html.split('id="view-settings"', 1)[1].split("</main>", 1)[0]
-        self.assertLess(settings.index('class="panel settings-panel profile-panel"'), settings.index("<h3>Thema</h3>"))
-        self.assertLess(settings.index("<h3>Thema</h3>"), settings.index('class="transfer-grid"'))
+        self.assertEqual(settings.count('class="panel settings-panel"'), 1)
+        self.assertNotIn("transfer-grid", settings)
+        self.assertLess(settings.index('class="settings-section profile-section"'), settings.index("<h3>Thema</h3>"))
+        self.assertLess(settings.index("<h3>Thema</h3>"), settings.index('id="push-heading"'))
+        self.assertLess(settings.index('id="push-heading"'), settings.index('id="copy-all"'))
+        self.assertLess(settings.index('id="copy-all"'), settings.index('id="import-panel"'))
 
     def test_profile_has_round_initial_avatars_and_tailscale_login(self):
         header = re.search(r"<header.*?</header>", self.html, re.DOTALL).group(0)
         self.assertIn('id="current-user-avatar"', header)
         self.assertIn('class="user-avatar user-avatar-header"', header)
         settings = self.html.split('id="view-settings"', 1)[1].split("</main>", 1)[0]
-        profile = settings.split('class="panel settings-panel profile-panel"', 1)[1].split("</section>", 1)[0]
+        profile = settings.split('class="settings-section profile-section"', 1)[1].split("</section>", 1)[0]
         self.assertIn("Profiel", profile)
         self.assertIn("Actief als", profile)
         self.assertIn('id="settings-user-avatar"', profile)
@@ -213,14 +221,14 @@ class UiV02Tests(unittest.TestCase):
         self.assertIn("<h1>Adressen</h1>", header)
         self.assertIn("🦊", header)
         self.assertIn("Familie de Vos", header)
-        self.assertIn('<footer class="app-footer">Versie v1.4.0</footer>', self.html)
-        self.assertIn('CACHE_NAME = "adressen-shell-v1.4.0"', self.sw)
+        self.assertIn('<footer class="app-footer">Versie v1.5.0</footer>', self.html)
+        self.assertIn('CACHE_NAME = "adressen-shell-v1.5.0"', self.sw)
 
     def test_shell_assets_are_versioned_and_init_errors_are_caught(self):
-        self.assertIn('href="/styles.css?v=1.4.0"', self.html)
-        self.assertIn('src="/app.js?v=1.4.0"', self.html)
-        self.assertIn('"/styles.css?v=1.4.0"', self.sw)
-        self.assertIn('"/app.js?v=1.4.0"', self.sw)
+        self.assertIn('href="/styles.css?v=1.5.0"', self.html)
+        self.assertIn('src="/app.js?v=1.5.0"', self.html)
+        self.assertIn('"/styles.css?v=1.5.0"', self.sw)
+        self.assertIn('"/app.js?v=1.5.0"', self.sw)
         self.assertIn(
             'async function init() {\n  try {\n    const savedTheme = storageGet("adressen-theme");',
             self.js,
@@ -256,12 +264,12 @@ class UiV02Tests(unittest.TestCase):
         self.assertIn("outline: 3px solid var(--primary)", self.css)
 
     def test_pwa_icons_are_versioned_and_match_their_dimensions(self):
-        self.assertIn('<link rel="icon" href="/icon-192.png?v=1.4.0" type="image/png">', self.html)
-        self.assertIn('<link rel="apple-touch-icon" href="/icon-192.png?v=1.4.0">', self.html)
+        self.assertIn('<link rel="icon" href="/icon-192.png?v=1.5.0" type="image/png">', self.html)
+        self.assertIn('<link rel="apple-touch-icon" href="/icon-192.png?v=1.5.0">', self.html)
         purposes = set()
         for icon in self.manifest["icons"]:
             src = icon["src"]
-            self.assertTrue(src.endswith("?v=1.4.0"))
+            self.assertTrue(src.endswith("?v=1.5.0"))
             path = ROOT / "public" / src.split("?", 1)[0].lstrip("/")
             data = path.read_bytes()
             self.assertEqual(data[:8], b"\x89PNG\r\n\x1a\n")
@@ -290,7 +298,7 @@ class UiV02Tests(unittest.TestCase):
 
     def test_dark_theme_has_a_subtle_blue_tint(self):
         dark = self.css.split('[data-theme="donker"] {', 1)[1].split("}", 1)[0]
-        for value in ("#0d1420", "#111a26", "#182333", "#edf3fa", "#9aa9bb", "#2b3b4f"):
+        for value in ("#0d1420", "#172230", "#1d2939", "#edf3fa", "#9aa9bb", "#2b3b4f"):
             self.assertIn(value, dark)
         self.assertIn("--tab-active-bg: #bfd0e2", dark)
         for variable in ("bg", "surface", "surface-alt", "text", "muted", "primary", "accent", "border"):
@@ -303,14 +311,15 @@ class UiV02Tests(unittest.TestCase):
         self.assertIn("--panel-glow: rgba(96, 165, 250, 0.08)", dark)
 
     def test_refinement_softens_lines_radii_and_vertical_spacing(self):
-        self.assertIn("--panel-border: color-mix(in srgb, var(--border) 65%, transparent)", self.css)
-        self.assertIn("--divider: color-mix(in srgb, var(--border) 55%, transparent)", self.css)
+        self.assertIn("--panel-border: color-mix(in srgb, var(--border) 65%, transparent)", self.css_rule("html"))
+        self.assertIn("--divider: color-mix(in srgb, var(--border) 55%, transparent)", self.css_rule("html"))
         self.assertIn("border: 1px solid var(--panel-border)", self.css_rule(".filters"))
         self.assertIn("border-bottom: 1px solid var(--divider)", self.css_rule(".address-card"))
         self.assertIn("border-radius: 0.8rem", self.css_rule(".filters"))
         self.assertIn("border-radius: 0.75rem", self.css_rule("button"))
         self.assertIn("margin-bottom: 1rem", self.css_rule(".filters"))
-        self.assertIn("margin-bottom: 1rem", self.css_rule(".settings-panel"))
+        self.assertIn("margin-bottom: 0", self.css_rule(".settings-panel"))
+        self.assertIn("padding: 0.85rem 1rem", self.css_rule(".settings-panel"))
         self.assertIn(".panel {\n  padding: 1rem 1.25rem;\n}", self.css)
         self.assertIn("padding: 0.45rem 0.75rem", self.css_rule(".search-field input"))
 

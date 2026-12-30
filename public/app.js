@@ -20,6 +20,9 @@ const CATEGORIES = {
 };
 let toastTimer;
 let pushRegistrationPromise;
+let pushSubscription = null;
+let pushStatus = { enabled: false, debugEnabled: false, nextTestAt: null };
+let pushBusy = false;
 
 function makeElement(tag, className, text) {
   const element = document.createElement(tag);
@@ -660,104 +663,210 @@ function urlBase64ToUint8Array(base64String) {
   return Uint8Array.from(rawData, character => character.charCodeAt(0));
 }
 
-function updatePushDebugStatus(status) {
-  const enabled = Boolean(status.debugEnabled);
-  byId("push-debug").checked = enabled;
-  if (!enabled) {
-    byId("push-debug-status").textContent = "Uit. Er worden geen testberichten verstuurd.";
-    return;
-  }
-  const nextTest = status.nextTestAt ? new Date(status.nextTestAt) : null;
-  byId("push-debug-status").textContent = nextTest && nextTest.getTime() > Date.now() + 5000
-    ? `Aan. Volgende test: ${formatDate(nextTest)}.`
-    : "Aan. De eerste test wordt zo verstuurd; daarna elke 5 minuten.";
+function syncPushControls() {
+  const supported = pushSupported();
+  const enabled = pushStatus.enabled;
+  byId("push-enabled").disabled = !supported || pushBusy;
+  byId("push-periodic").disabled = !supported || pushBusy || !enabled;
+  byId("push-test").disabled = !supported || pushBusy || !enabled;
+  byId("push-periodic-options").hidden = !enabled;
 }
 
-async function loadPushDebug() {
-  const checkbox = byId("push-debug");
-  if (!pushSupported()) {
-    checkbox.disabled = true;
-    byId("push-debug-status").textContent = "Pushmeldingen zijn hier niet beschikbaar. Gebruik een moderne browser via HTTPS.";
+function updatePushStatus(status) {
+  pushStatus = {
+    enabled: Boolean(status.enabled),
+    debugEnabled: Boolean(status.enabled && status.debugEnabled),
+    nextTestAt: status.nextTestAt || null,
+  };
+  const enabled = pushStatus.enabled;
+  const periodic = pushStatus.debugEnabled;
+  byId("push-enabled").checked = enabled;
+  byId("push-periodic").checked = periodic;
+  byId("push-status").textContent = enabled
+    ? "Aan op dit apparaat."
+    : "Uit. Er worden geen pushmeldingen verstuurd.";
+  if (!enabled) {
+    byId("push-periodic-status").textContent = "";
+    byId("push-test-status").textContent = "";
+    syncPushControls();
     return;
   }
-  checkbox.disabled = true;
+  if (!periodic) {
+    byId("push-periodic-status").textContent = "Uit. Gebruik de testknop voor een eenmalige melding.";
+    syncPushControls();
+    return;
+  }
+  const nextTest = pushStatus.nextTestAt ? new Date(pushStatus.nextTestAt) : null;
+  byId("push-periodic-status").textContent = nextTest && nextTest.getTime() > Date.now() + 5000
+    ? `Aan. Volgende automatische test: ${formatDate(nextTest)}.`
+    : "Aan. De eerste automatische test wordt zo verstuurd; daarna elke 5 minuten.";
+  syncPushControls();
+}
+
+async function loadPushStatus() {
+  pushBusy = true;
+  syncPushControls();
+  if (!pushSupported()) {
+    updatePushStatus({ enabled: false, debugEnabled: false, nextTestAt: null });
+    byId("push-status").textContent = "Pushmeldingen zijn hier niet beschikbaar. Gebruik een moderne browser via HTTPS.";
+    pushBusy = false;
+    syncPushControls();
+    return;
+  }
   try {
     const registration = await getPushRegistration();
-    const subscription = await registration.pushManager.getSubscription();
-    const query = subscription ? `?endpoint=${encodeURIComponent(subscription.endpoint)}` : "";
+    pushSubscription = await registration.pushManager.getSubscription();
+    const query = pushSubscription ? `?endpoint=${encodeURIComponent(pushSubscription.endpoint)}` : "";
     const status = await api(`/api/push/config${query}`);
-    updatePushDebugStatus(status);
+    updatePushStatus(status);
   } catch (error) {
-    checkbox.checked = false;
-    byId("push-debug-status").textContent = `Pushstatus opvragen mislukt: ${error.message}`;
+    updatePushStatus({ enabled: false, debugEnabled: false, nextTestAt: null });
+    byId("push-status").textContent = `Pushstatus opvragen mislukt: ${error.message}`;
   } finally {
-    checkbox.disabled = false;
+    pushBusy = false;
+    syncPushControls();
   }
 }
 
-async function setPushDebug(event) {
-  const checkbox = event.target;
-  const enabled = checkbox.checked;
-  const previous = !enabled;
+async function ensurePushSubscription() {
+  if (!pushSupported()) {
+    throw new Error("Pushmeldingen zijn niet beschikbaar. Gebruik een moderne browser via HTTPS.");
+  }
+  if (Notification.permission !== "granted") {
+    const permission = await Notification.requestPermission();
+    if (permission !== "granted") {
+      throw new Error("Toestemming voor meldingen is niet gegeven. Sta meldingen toe in de browserinstellingen.");
+    }
+  }
+  const registration = await getPushRegistration();
+  const existing = await registration.pushManager.getSubscription();
+  if (existing) {
+    return { subscription: existing, created: false };
+  }
+  const config = await api("/api/push/config");
+  const subscription = await registration.pushManager.subscribe({
+    userVisibleOnly: true,
+    applicationServerKey: urlBase64ToUint8Array(config.publicKey),
+  });
+  return { subscription, created: true };
+}
+
+async function savePushSubscription(subscription, debug) {
+  return api("/api/push/subscription", {
+    method: "PUT",
+    body: {
+      subscription: subscription.toJSON(),
+      debug,
+      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
+    },
+  });
+}
+
+async function removePushSubscription(subscription) {
+  if (!subscription) {
+    return;
+  }
+  await api("/api/push/subscription", {
+    method: "DELETE",
+    body: { endpoint: subscription.endpoint },
+  });
+  await subscription.unsubscribe().catch(() => false);
+  if (pushSubscription?.endpoint === subscription.endpoint) {
+    pushSubscription = null;
+  }
+}
+
+async function setPushEnabled(event) {
+  const enabled = event.target.checked;
   let subscription = null;
   let created = false;
-  checkbox.disabled = true;
+  pushBusy = true;
+  syncPushControls();
   try {
-    if (!pushSupported()) {
-      throw new Error("Pushmeldingen zijn niet beschikbaar. Gebruik een moderne browser via HTTPS.");
-    }
-    if (enabled && Notification.permission !== "granted") {
-      const permission = await Notification.requestPermission();
-      if (permission !== "granted") {
-        throw new Error("Toestemming voor meldingen is niet gegeven. Sta meldingen toe in de browserinstellingen.");
-      }
-    }
-    const registration = await getPushRegistration();
-    subscription = await registration.pushManager.getSubscription();
     if (enabled) {
-      const config = await api("/api/push/config");
-      if (subscription) {
-        await api("/api/push/subscription", {
-          method: "DELETE",
-          body: { endpoint: subscription.endpoint },
-        });
-        await subscription.unsubscribe();
-      }
-      subscription = await registration.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: urlBase64ToUint8Array(config.publicKey),
-      });
-      created = true;
-      const status = await api("/api/push/subscription", {
-        method: "PUT",
-        body: {
-          subscription: subscription.toJSON(),
-          debug: true,
-          timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
-        },
-      });
-      updatePushDebugStatus(status);
-      showToast("Debug pushberichten ingeschakeld.");
+      const result = await ensurePushSubscription();
+      subscription = result.subscription;
+      created = result.created;
+      const status = await savePushSubscription(subscription, false);
+      pushSubscription = subscription;
+      updatePushStatus(status);
+      showToast("Pushmeldingen ingeschakeld.");
     } else {
-      if (subscription) {
-        await api("/api/push/subscription", {
-          method: "DELETE",
-          body: { endpoint: subscription.endpoint },
-        });
-        await subscription.unsubscribe().catch(() => false);
-      }
-      updatePushDebugStatus({ debugEnabled: false, nextTestAt: null });
-      showToast("Debug pushberichten uitgeschakeld.");
+      const registration = await getPushRegistration();
+      subscription = pushSubscription || await registration.pushManager.getSubscription();
+      await removePushSubscription(subscription);
+      updatePushStatus({ enabled: false, debugEnabled: false, nextTestAt: null });
+      showToast("Pushmeldingen uitgeschakeld.");
     }
   } catch (error) {
-    checkbox.checked = previous;
-    byId("push-debug-status").textContent = error.message;
+    updatePushStatus(pushStatus);
+    byId("push-status").textContent = error.message;
     showToast(error.message, true);
     if (created && subscription) {
       await subscription.unsubscribe().catch(() => false);
     }
   } finally {
-    checkbox.disabled = false;
+    pushBusy = false;
+    syncPushControls();
+  }
+}
+
+async function setPushPeriodic(event) {
+  const enabled = event.target.checked;
+  let subscription = null;
+  let created = false;
+  pushBusy = true;
+  syncPushControls();
+  try {
+    const result = await ensurePushSubscription();
+    subscription = result.subscription;
+    created = result.created;
+    const status = await savePushSubscription(subscription, enabled);
+    pushSubscription = subscription;
+    updatePushStatus(status);
+    showToast(enabled ? "Automatische testmeldingen ingeschakeld." : "Automatische testmeldingen uitgeschakeld.");
+  } catch (error) {
+    updatePushStatus(pushStatus);
+    byId("push-periodic-status").textContent = error.message;
+    showToast(error.message, true);
+    if (created && subscription) {
+      await subscription.unsubscribe().catch(() => false);
+    }
+  } finally {
+    pushBusy = false;
+    syncPushControls();
+  }
+}
+
+async function testPushNotification() {
+  if (!pushStatus.enabled) {
+    return;
+  }
+  let subscription = null;
+  let created = false;
+  pushBusy = true;
+  byId("push-test-status").textContent = "Test versturen…";
+  syncPushControls();
+  try {
+    const result = await ensurePushSubscription();
+    subscription = result.subscription;
+    created = result.created;
+    const test = await api("/api/push/test", {
+      method: "POST",
+      body: { endpoint: subscription.endpoint },
+    });
+    pushSubscription = subscription;
+    byId("push-test-status").textContent = `Test verstuurd om ${formatDate(test.sentAt)}.`;
+    showToast("Test pushmelding verstuurd.");
+  } catch (error) {
+    byId("push-test-status").textContent = error.message;
+    showToast(error.message, true);
+    if (created && subscription) {
+      await subscription.unsubscribe().catch(() => false);
+    }
+  } finally {
+    pushBusy = false;
+    syncPushControls();
   }
 }
 
@@ -766,7 +875,18 @@ function bindEvents() {
     tab.addEventListener("click", () => setView(tab.dataset.view));
   });
   byId("theme-select").addEventListener("change", event => applyTheme(event.target.value));
-  byId("push-debug").addEventListener("change", setPushDebug);
+  byId("push-enabled").addEventListener("change", setPushEnabled);
+  byId("push-periodic").addEventListener("change", setPushPeriodic);
+  byId("push-test").addEventListener("click", testPushNotification);
+  byId("push-info").addEventListener("click", () => byId("push-info-dialog").showModal());
+  ["close-push-info", "confirm-push-info"].forEach(id => {
+    byId(id).addEventListener("click", () => byId("push-info-dialog").close());
+  });
+  byId("push-info-dialog").addEventListener("click", event => {
+    if (event.target === byId("push-info-dialog")) {
+      byId("push-info-dialog").close();
+    }
+  });
   byId("user-name").addEventListener("change", event => {
     const value = event.target.value.trim() || "Lokale gebruiker";
     event.target.value = value;
@@ -837,7 +957,7 @@ async function init() {
     byId("address-empty").hidden = true;
     showToast(error.message, true);
   }
-  await loadPushDebug();
+  await loadPushStatus();
 }
 
 init();
