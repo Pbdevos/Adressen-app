@@ -1,36 +1,36 @@
 :root,
 [data-theme="licht"] {
   color-scheme: light;
-  --bg: #f3f6f4;
+  --bg: #ffffff;
   --surface: #ffffff;
-  --surface-alt: #eaf1ec;
-  --text: #18251e;
-  --muted: #5d6d63;
-  --primary: #245c46;
-  --primary-hover: #194532;
+  --surface-alt: #f2f2f2;
+  --text: #111111;
+  --muted: #666666;
+  --primary: #111111;
+  --primary-hover: #000000;
   --on-primary: #ffffff;
-  --accent: #dcefe3;
-  --border: #d5e0d8;
+  --accent: #e6e6e6;
+  --border: #d9d9d9;
   --danger: #a33d3d;
   --danger-bg: #fff0f0;
-  --shadow: 0 8px 26px rgba(27, 55, 39, 0.07);
+  --shadow: 0 8px 26px rgba(0, 0, 0, 0.08);
 }
 
 [data-theme="donker"] {
   color-scheme: dark;
-  --bg: #111815;
-  --surface: #1b2521;
-  --surface-alt: #24332c;
-  --text: #edf5ef;
-  --muted: #a7b8ae;
-  --primary: #8bd3aa;
-  --primary-hover: #b0e5c5;
-  --on-primary: #10251a;
-  --accent: #294b3a;
-  --border: #35483e;
+  --bg: #1f1f1f;
+  --surface: #2b2b2b;
+  --surface-alt: #3a3a3a;
+  --text: #f2f2f2;
+  --muted: #b8b8b8;
+  --primary: #e6e6e6;
+  --primary-hover: #ffffff;
+  --on-primary: #111111;
+  --accent: #444444;
+  --border: #4a4a4a;
   --danger: #ffaaaa;
   --danger-bg: #3b2426;
-  --shadow: 0 8px 26px rgba(0, 0, 0, 0.22);
+  --shadow: 0 8px 26px rgba(0, 0, 0, 0.32);
 }
 
 [data-theme="ocean"] {
@@ -171,11 +171,6 @@ textarea:focus-visible {
   gap: 0.75rem;
 }
 
-.brand img {
-  border-radius: 0.8rem;
-  box-shadow: var(--shadow);
-}
-
 .brand h1,
 .brand p,
 .section-heading h2,
@@ -252,20 +247,35 @@ small {
 }
 
 .tabs {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
   gap: 0.35rem;
   max-width: 1240px;
   margin: 0 auto;
   padding: 0 1.5rem 1rem;
-  overflow-x: auto;
+  overflow: visible;
 }
 
 .tab {
-  flex: 0 0 auto;
+  min-width: 0;
   background: transparent;
   color: var(--muted);
   border-radius: 999px;
-  padding: 0.55rem 1rem;
+  padding: 0.55rem 0.75rem;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.settings-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  justify-self: end;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border-radius: 0.65rem;
+  font-size: 1.25rem;
 }
 
 .tab.active {
@@ -276,7 +286,7 @@ small {
 main {
   max-width: 1240px;
   margin: 0 auto;
-  padding: 0 1.5rem 3rem;
+  padding: 0 1.5rem 1.5rem;
 }
 
 .view {
@@ -394,6 +404,69 @@ main {
   font-weight: 650;
 }
 
+.activity-panel {
+  margin-bottom: 1.25rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 0.9rem;
+  box-shadow: var(--shadow);
+}
+
+.activity-panel summary {
+  padding: 1rem 1.1rem;
+  cursor: pointer;
+  list-style: none;
+}
+
+.activity-panel summary::-webkit-details-marker {
+  display: none;
+}
+
+.activity-summary-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: 700;
+}
+
+.activity-chevron {
+  transition: transform 120ms ease;
+}
+
+.activity-panel[open] .activity-chevron {
+  transform: rotate(180deg);
+}
+
+.activity-preview {
+  display: grid;
+  gap: 0.25rem;
+  margin-top: 0.55rem;
+}
+
+.activity-preview-item {
+  display: block;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.86rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.activity-details {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem 1.1rem;
+  border-top: 1px solid var(--border);
+}
+
+.activity-details .secondary {
+  justify-self: end;
+}
+
+.activity-list .empty-state {
+  padding: 1rem;
+}
+
 .card-list,
 .activity-list {
   display: grid;
@@ -439,6 +512,24 @@ main {
   margin-top: 0.25rem !important;
   color: var(--muted);
   font-size: 0.85rem;
+}
+
+.settings-panel {
+  max-width: 32rem;
+  margin-bottom: 1.5rem;
+}
+
+.settings-subheading {
+  margin-top: 1.5rem;
+}
+
+.app-footer {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 0 1.5rem 2rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+  text-align: center;
 }
 
 .transfer-grid {
@@ -606,7 +697,8 @@ main {
 
 @media (max-width: 520px) {
   .app-header,
-  main {
+  main,
+  .app-footer {
     padding-left: 1rem;
     padding-right: 1rem;
   }
@@ -614,6 +706,18 @@ main {
   .tabs {
     padding-left: 1rem;
     padding-right: 1rem;
+  }
+
+  .tab {
+    padding: 0.55rem 0.35rem;
+    font-size: 0.86rem;
+  }
+
+  .settings-tab {
+    width: 2.6rem;
+    height: 2.6rem;
+    padding: 0;
+    font-size: 1.2rem;
   }
 
   .form-grid {

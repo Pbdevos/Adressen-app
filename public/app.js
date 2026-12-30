@@ -161,9 +161,6 @@ function setView(view) {
   if (view === "cards") {
     renderCards();
   }
-  if (view === "activity") {
-    loadActivities().catch(error => showToast(error.message, true));
-  }
 }
 
 function availableYears() {
@@ -332,13 +329,18 @@ async function toggleYear(addressId, year, present, refresh = true) {
 }
 
 function renderActivities() {
+  const activities = state.activities.slice(0, 3);
+  const preview = byId("activity-preview");
   const list = byId("activity-list");
+  preview.replaceChildren();
   list.replaceChildren();
-  if (!state.activities.length) {
-    list.append(makeElement("p", "empty-state", "Er is nog geen activiteit geregistreerd."));
+  if (!activities.length) {
+    preview.textContent = "geen updates";
+    list.append(makeElement("p", "empty-state", "geen updates"));
     return;
   }
-  state.activities.forEach(activity => {
+  activities.forEach(activity => {
+    preview.append(makeElement("span", "activity-preview-item", activity.summary));
     const item = makeElement("article", "activity-item");
     item.append(makeElement("p", "", activity.summary));
     item.append(makeElement("p", "activity-meta", `${activity.actor} · ${formatDate(activity.createdAt)}`));
@@ -357,7 +359,7 @@ async function loadAddresses() {
 }
 
 async function loadActivities() {
-  const payload = await api("/api/activities?limit=40");
+  const payload = await api("/api/activities?limit=3");
   state.activities = payload.activities;
   renderActivities();
 }
@@ -471,7 +473,7 @@ function applyTheme(theme) {
   document.documentElement.dataset.theme = theme;
   byId("theme-select").value = theme;
   storageSet("adressen-theme", theme);
-  const colors = { licht: "#245c46", donker: "#111815", ocean: "#21617e", warm: "#8a4f2d" };
+  const colors = { licht: "#ffffff", donker: "#1f1f1f", ocean: "#21617e", warm: "#8a4f2d" };
   document.querySelector('meta[name="theme-color"]').setAttribute("content", colors[theme] || colors.licht);
 }
 
@@ -499,6 +501,11 @@ function bindEvents() {
     byId(id).addEventListener("change", renderAddresses);
   });
   byId("card-year").addEventListener("change", renderCards);
+  byId("activity-panel").addEventListener("toggle", event => {
+    if (event.target.open) {
+      loadActivities().catch(error => showToast(error.message, true));
+    }
+  });
   byId("refresh-activity").addEventListener("click", () => {
     loadActivities().catch(error => showToast(error.message, true));
   });
@@ -532,8 +539,8 @@ function bindEvents() {
 
 async function init() {
   const savedTheme = storageGet("adressen-theme");
-  const preferredTheme = window.matchMedia("(prefers-color-scheme: dark)").matches ? "donker" : "licht";
-  applyTheme(savedTheme || preferredTheme);
+  const themes = ["licht", "donker", "ocean", "warm"];
+  applyTheme(themes.includes(savedTheme) ? savedTheme : "licht");
   bindEvents();
   try {
     await loadSession();

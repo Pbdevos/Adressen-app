@@ -7,11 +7,14 @@ Een eenvoudige, Nederlandstalige PWA voor twee gebruikers om adressen van famili
 - Adressen met voornaam, achternaam, straat, huisnummer, postcode en plaats.
 - Kerstkaartjaren per adres, met een apart jaaroverzicht en filters voor ontvangen/niet ontvangen.
 - Zoeken en sorteren op naam en plaats.
-- Laatste activiteit met de gebruiker en het tijdstip van elke wijziging.
-- Vier aanpasbare thema's: Licht, Donker, Ocean en Warm.
+- Een uitvouwbaar activiteitenkader met standaard de laatste drie updates.
+- Een compacte tabbalk die op mobiel zonder scrollen past.
+- Thema en import/export onder het instellingen-tandwiel.
+- Vier aanpasbare thema's: Licht, Donker, Ocean en Warm. Licht is standaard wit met zwarte knoppen; Donker is neutraal grijs.
 - Kopiëren van één adres of alle adressen als tekst.
 - Import van JSON, CSV, TSV en gelabelde tekst; export als JSON, CSV en tekst.
 - Installeerbare PWA met een offline shell. Adresgegevens zelf zijn alleen online beschikbaar omdat ze centraal op de NAS staan.
+- Versie **v0.2** onderin de app.
 
 De thema's gebruiken CSS-variabelen en zijn daarom eenvoudig aan te passen. Een exacte visuele kopie van FinHub is niet verondersteld: daarvoor is een FinHub-link of screenshot nodig.
 

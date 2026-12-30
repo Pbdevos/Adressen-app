@@ -1,4 +1,4 @@
-const CACHE_NAME = "adressen-shell-v2";
+const CACHE_NAME = "adressen-shell-v0.2";
 const SHELL = [
   "/",
   "/index.html",
