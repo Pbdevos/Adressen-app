@@ -60,22 +60,25 @@ class UiV02Tests(unittest.TestCase):
         self.assertIn("width: 2.75rem", settings_rule)
         self.assertIn("min-height: 2.5rem", settings_rule)
 
-    def test_desktop_tabs_use_about_half_the_available_width(self):
+    def test_desktop_tabs_align_with_the_content_panels(self):
         desktop = self.css.split("@media (min-width: 801px)", 1)[1].split("@media (max-width: 800px)", 1)[0]
-        tabs = re.search(r"\.tabs\s*\{([^}]*)\}", desktop).group(1)
-        self.assertIn("width: 50%", tabs)
-        self.assertIn("max-width: 42rem", tabs)
-        self.assertIn("margin: 0 auto", tabs)
-        self.assertIn("padding-right: 0", tabs)
-        self.assertIn("padding-left: 0", tabs)
+        rule = re.search(r"\.app-header,\n  \.tabs,\n  main,\n  \.app-footer\s*\{([^}]*)\}", desktop)
+        self.assertIsNotNone(rule)
+        self.assertIn("max-width: 70rem", rule.group(1))
+        self.assertIn("margin-right: auto", rule.group(1))
+        self.assertIn("margin-left: auto", rule.group(1))
+        self.assertNotIn("width: 50%", desktop)
+        self.assertNotIn("max-width: 42rem", desktop)
+        self.assertIn("padding: 0 1.5rem 0.75rem", self.css_rule(".tabs"))
 
     def test_desktop_content_is_constrained_to_about_two_thirds_width(self):
         desktop = self.css.split("@media (min-width: 801px)", 1)[1].split("@media (max-width: 800px)", 1)[0]
-        rule = re.search(r"\.app-header,\n  main,\n  \.app-footer\s*\{([^}]*)\}", desktop)
+        rule = re.search(r"\.app-header,\n  \.tabs,\n  main,\n  \.app-footer\s*\{([^}]*)\}", desktop)
         self.assertIsNotNone(rule)
         self.assertIn("max-width: 70rem", rule.group(1))
         self.assertIn("max-width: none", self.css_rule("main"))
         self.assertIn("max-width: none", self.css_rule(".app-header"))
+        self.assertIn("max-width: none", self.css_rule(".tabs"))
 
     def test_addresses_can_be_sorted_by_first_or_last_name(self):
         addresses = self.html.split('id="view-addresses"', 1)[1].split('id="view-cards"', 1)[0]
@@ -163,6 +166,15 @@ class UiV02Tests(unittest.TestCase):
         theme = settings.split("<h3>Thema</h3>", 1)[1].split("</section>", 1)[0]
         self.assertNotIn('class="muted"', theme)
 
+    def test_settings_panels_use_the_full_content_width_and_stay_in_order(self):
+        rule = self.css_rule(".settings-panel")
+        self.assertIn("width: 100%", rule)
+        self.assertIn("max-width: none", rule)
+        self.assertIn("margin-bottom: 1.5rem", rule)
+        settings = self.html.split('id="view-settings"', 1)[1].split("</main>", 1)[0]
+        self.assertLess(settings.index('class="panel settings-panel profile-panel"'), settings.index("<h3>Thema</h3>"))
+        self.assertLess(settings.index("<h3>Thema</h3>"), settings.index('class="transfer-grid"'))
+
     def test_profile_has_round_initial_avatars_and_tailscale_login(self):
         header = re.search(r"<header.*?</header>", self.html, re.DOTALL).group(0)
         self.assertIn('id="current-user-avatar"', header)
@@ -201,26 +213,26 @@ class UiV02Tests(unittest.TestCase):
         self.assertIn("<h1>Adressen</h1>", header)
         self.assertIn("🦊", header)
         self.assertIn("Familie de Vos", header)
-        self.assertIn('<footer class="app-footer">Versie v1.3.0</footer>', self.html)
-        self.assertIn('CACHE_NAME = "adressen-shell-v1.3.0"', self.sw)
+        self.assertIn('<footer class="app-footer">Versie v1.3.1</footer>', self.html)
+        self.assertIn('CACHE_NAME = "adressen-shell-v1.3.1"', self.sw)
 
     def test_shell_assets_are_versioned_and_init_errors_are_caught(self):
-        self.assertIn('href="/styles.css?v=1.3.0"', self.html)
-        self.assertIn('src="/app.js?v=1.3.0"', self.html)
-        self.assertIn('"/styles.css?v=1.3.0"', self.sw)
-        self.assertIn('"/app.js?v=1.3.0"', self.sw)
+        self.assertIn('href="/styles.css?v=1.3.1"', self.html)
+        self.assertIn('src="/app.js?v=1.3.1"', self.html)
+        self.assertIn('"/styles.css?v=1.3.1"', self.sw)
+        self.assertIn('"/app.js?v=1.3.1"', self.sw)
         self.assertIn(
             'async function init() {\n  try {\n    const savedTheme = storageGet("adressen-theme");',
             self.js,
         )
 
     def test_pwa_icons_are_versioned_and_match_their_dimensions(self):
-        self.assertIn('<link rel="icon" href="/icon-192.png?v=1.3.0" type="image/png">', self.html)
-        self.assertIn('<link rel="apple-touch-icon" href="/icon-192.png?v=1.3.0">', self.html)
+        self.assertIn('<link rel="icon" href="/icon-192.png?v=1.3.1" type="image/png">', self.html)
+        self.assertIn('<link rel="apple-touch-icon" href="/icon-192.png?v=1.3.1">', self.html)
         purposes = set()
         for icon in self.manifest["icons"]:
             src = icon["src"]
-            self.assertTrue(src.endswith("?v=1.3.0"))
+            self.assertTrue(src.endswith("?v=1.3.1"))
             path = ROOT / "public" / src.split("?", 1)[0].lstrip("/")
             data = path.read_bytes()
             self.assertEqual(data[:8], b"\x89PNG\r\n\x1a\n")
@@ -247,14 +259,39 @@ class UiV02Tests(unittest.TestCase):
         self.assertEqual(self.manifest["background_color"], "#f5f5f5")
         self.assertEqual(self.manifest["theme_color"], "#f5f5f5")
 
-    def test_dark_theme_is_neutral_without_green_or_blue_accents(self):
+    def test_dark_theme_has_a_subtle_blue_tint(self):
         dark = self.css.split('[data-theme="donker"] {', 1)[1].split("}", 1)[0]
-        self.assert_neutral_theme("donker")
-        for value in ("#0a0a0a", "#1c1c1c", "#292929", "#f5f5f5", "#a3a3a3", "#3d3d3d"):
+        for value in ("#090e17", "#111a26", "#182333", "#edf3fa", "#9aa9bb", "#2b3b4f"):
             self.assertIn(value, dark)
-        self.assertIn("--tab-active-bg: #e5e5e5", dark)
-        for value in ("#3b82f6", "#45b7e8", "#34d399", "#16a34a", "#12384a"):
-            self.assertNotIn(value, dark)
+        self.assertIn("--tab-active-bg: #dce8f5", dark)
+        for variable in ("bg", "surface", "surface-alt", "text", "muted", "primary", "accent", "border"):
+            match = re.search(rf"--{variable}: (#[0-9a-f]{{6}})", dark)
+            self.assertIsNotNone(match, variable)
+            color = match.group(1)[1:]
+            red, green, blue = (int(color[index:index + 2], 16) for index in (0, 2, 4))
+            self.assertGreater(blue, red, variable)
+            self.assertGreaterEqual(blue, green, variable)
+        self.assertIn("--panel-glow: rgba(96, 165, 250, 0.08)", dark)
+
+    def test_panels_have_a_subtle_top_centered_gradient_in_every_theme(self):
+        gradient = "--panel-gradient: radial-gradient(ellipse 120% 100% at 50% 0%, var(--panel-glow) 0%, transparent 72%);"
+        glows = {
+            "licht": "rgba(17, 17, 17, 0.035)",
+            "donker": "rgba(96, 165, 250, 0.08)",
+            "ocean": "rgba(33, 97, 126, 0.07)",
+            "warm": "rgba(138, 79, 45, 0.06)",
+            "kerst": "rgba(125, 211, 252, 0.09)",
+        }
+        for theme, glow in glows.items():
+            block = self.css.split(f'[data-theme="{theme}"] {{', 1)[1].split("}", 1)[0]
+            self.assertIn(f"--panel-glow: {glow};", block)
+            self.assertIn(gradient, block)
+        rule = re.search(
+            r"(?m)^\.tab-list,\n\.address-heading,\n\.filters,\n\.address-list,\n\.panel,\n\.summary-banner,\n\.activity-panel\s*\{([^}]*)\}",
+            self.css,
+        )
+        self.assertIsNotNone(rule)
+        self.assertIn("background-image: var(--panel-gradient);", rule.group(1))
 
     def test_christmas_theme_has_starry_sky_and_accessible_snowfall(self):
         self.assertIn('<option value="kerst">Kerst ❄</option>', self.html)
