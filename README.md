@@ -54,6 +54,10 @@ Zie [TrueNAS en Tailscale installeren](docs/truenas-tailscale.md) voor de datase
 - `AUTH_MODE=tailscale` controleert de identiteitsheaders en `ALLOWED_USERS`;
 - Tailscale Funnel en publieke ingress blijven uit.
 
+## Automatische updates
+
+Zie [Automatische updates op TrueNAS](docs/auto-updates.md) voor het updatescript, de vijfminuten-cronjob, back-ups, health checks en rollback. De workflow is: wijzig en test hier, keur de push naar `main` goed, en laat de NAS de nieuwe versie vervolgens automatisch installeren.
+
 ## Import vanuit een agent
 
 Er is in deze sessie geen directe TrueNAS-koppeling. Daarom kan een chatbericht niet automatisch naar jouw NAS worden geschreven. De app heeft wel een afgeschermd `POST /api/import`-eindpunt. Een later gekoppelde agent kan hiermee adressen aanleveren via een optionele import-token. Zie [API en agent-import](docs/api.md). Deel nooit een echte token in de chat of in Git.
@@ -62,6 +66,7 @@ Er is in deze sessie geen directe TrueNAS-koppeling. Daarom kan een chatbericht 
 
 ```bash
 PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -v
+bash -n scripts/update-adressen.sh
 node --check public/app.js
 node --check public/sw.js
 ```
@@ -73,3 +78,4 @@ node --check public/sw.js
 - `server/formats.py`: import- en exportformaten.
 - `public/`: PWA, thema's en gebruikersinterface.
 - `compose.yaml`: productiedeployment met hostnetwerk en een `/data`-volume.
+- `scripts/update-adressen.sh`: gecontroleerde updates met back-up, health check en rollback.
