@@ -1,6 +1,7 @@
 const state = {
   addresses: [],
   activities: [],
+  activityTotal: 0,
   session: null,
   view: "addresses",
   editingId: null,
@@ -9,6 +10,11 @@ const state = {
 
 const byId = id => document.getElementById(id);
 const currentYear = new Date().getFullYear();
+const CATEGORIES = {
+  familie: "Familie",
+  vrienden: "Vrienden/collega's",
+  overig: "Overig"
+};
 let toastTimer;
 
 function makeElement(tag, className, text) {
@@ -98,6 +104,7 @@ function addressToText(address) {
     `Huisnummer: ${address.houseNumber || ""}`,
     `Postcode: ${address.postalCode || ""}`,
     `Plaats: ${address.city || ""}`,
+    `Categorie: ${address.category || "overig"}`,
     `Kerstkaartjaren: ${years}`
   ].join("\n");
 }
@@ -248,7 +255,12 @@ function renderAddresses() {
   addresses.forEach(address => {
     const card = makeElement("article", "address-card");
     const title = makeElement("div", "address-title");
-    title.append(makeElement("h3", "", fullName(address)));
+    const category = CATEGORIES[address.category] ? address.category : "overig";
+    const dot = makeElement("span", `category-dot category-${category}`);
+    dot.title = CATEGORIES[category];
+    dot.setAttribute("role", "img");
+    dot.setAttribute("aria-label", `Categorie: ${CATEGORIES[category]}`);
+    title.append(dot, makeElement("h3", "", fullName(address)));
     card.append(title);
     const details = makeElement("div", "address-details");
     const lines = addressLines(address);
@@ -337,7 +349,11 @@ async function toggleYear(addressId, year, present) {
 function renderActivities() {
   const activities = state.activities.slice(0, 3);
   const list = byId("activity-list");
+  const more = byId("activity-more");
+  const remaining = Math.max(state.activityTotal - activities.length, 0);
   list.replaceChildren();
+  more.textContent = remaining ? `nog ${remaining} meer activiteiten...` : "";
+  more.hidden = remaining === 0;
   if (!activities.length) {
     list.append(makeElement("p", "empty-state", "geen updates"));
     return;
@@ -363,6 +379,7 @@ async function loadAddresses() {
 async function loadActivities() {
   const payload = await api("/api/activities?limit=3");
   state.activities = payload.activities;
+  state.activityTotal = payload.total ?? payload.activities.length;
   renderActivities();
 }
 
@@ -385,6 +402,7 @@ function openAddressDialog(addressId = null) {
     byId("postal-code").value = address.postalCode || "";
     byId("city").value = address.city || "";
   }
+  byId("category").value = CATEGORIES[address?.category] ? address.category : "overig";
   byId("address-dialog").showModal();
   setTimeout(() => byId("first-name").focus(), 0);
 }
@@ -405,6 +423,7 @@ async function saveAddress(event) {
     houseNumber: byId("house-number").value,
     postalCode: byId("postal-code").value,
     city: byId("city").value,
+    category: byId("category").value,
     christmasYears: address?.christmasYears || []
   };
   button.disabled = true;
@@ -538,9 +557,6 @@ function bindEvents() {
     byId(id).addEventListener("change", renderAddresses);
   });
   byId("card-year").addEventListener("change", renderCards);
-  byId("refresh-activity").addEventListener("click", () => {
-    loadActivities().catch(error => showToast(error.message, true));
-  });
   byId("copy-all").addEventListener("click", async () => {
     try {
       await copyText(allAddressesToText());

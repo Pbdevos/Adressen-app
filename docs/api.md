@@ -23,7 +23,7 @@ Alle API-paden zijn relatief aan de app-URL. Mutaties gebruiken JSON en dezelfde
 | `DELETE` | `/api/addresses/{id}` | Adres verwijderen. |
 | `POST` | `/api/addresses/{id}/christmas-cards` | Body `{"year": 2026}`; jaar als verstuurde kerstkaart markeren. |
 | `DELETE` | `/api/addresses/{id}/christmas-cards/{year}` | Markering voor verstuurde kerstkaart verwijderen. |
-| `GET` | `/api/activities?limit=40` | Nieuwste activiteiten, maximaal 100. |
+| `GET` | `/api/activities?limit=40` | Nieuwste activiteiten, maximaal 100, plus `total` voor het totale aantal. |
 | `GET` | `/api/export?format=json|csv|txt` | Alle adressen downloaden. |
 | `POST` | `/api/import` | Adressen valideren en in één transactie importeren. |
 
@@ -37,11 +37,12 @@ Alle API-paden zijn relatief aan de app-URL. Mutaties gebruiken JSON en dezelfde
   "houseNumber": "12",
   "postalCode": "1234 AB",
   "city": "Amsterdam",
+  "category": "familie",
   "christmasYears": [2025, 2026]
 }
 ```
 
-Minimaal `firstName` of `lastName` is verplicht. De jaren in `christmasYears` markeren verstuurde kerstkaarten. Jaren moeten vier cijfers hebben en tussen 1900 en 2200 liggen. Nederlandse veldnamen en een gecombineerd veld zoals `straat_huisnummer` worden ook geaccepteerd.
+Minimaal `firstName` of `lastName` is verplicht. `category` kan `familie`, `vrienden` (Vrienden/collega's) of `overig` zijn; zonder categorie wordt `overig` gebruikt. De jaren in `christmasYears` markeren verstuurde kerstkaarten. Jaren moeten vier cijfers hebben en tussen 1900 en 2200 liggen. Nederlandse veldnamen, waaronder `categorie`, en een gecombineerd veld zoals `straat_huisnummer` worden ook geaccepteerd.
 
 ## Import vanuit een gekoppelde agent
 

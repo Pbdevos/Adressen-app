@@ -520,6 +520,27 @@ main {
   margin: 0;
 }
 
+.category-dot {
+  display: inline-block;
+  width: 0.65rem;
+  height: 0.65rem;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: #9ca3af;
+}
+
+.category-familie {
+  background: #3b82f6;
+}
+
+.category-vrienden {
+  background: #22c55e;
+}
+
+.category-overig {
+  background: #9ca3af;
+}
+
 .address-title,
 .year-badges,
 .address-actions {
@@ -635,16 +656,41 @@ main {
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
+  min-height: 1.5rem;
+  cursor: pointer;
+  list-style: none;
+  font-size: 1rem;
+  font-weight: 700;
 }
 
-.activity-heading h2 {
-  margin: 0;
-  font-size: 1rem;
+.activity-heading::-webkit-details-marker {
+  display: none;
+}
+
+.activity-heading::marker {
+  content: "";
+}
+
+.activity-chevron {
+  transition: transform 120ms ease;
+}
+
+.activity-panel:not([open]) .activity-chevron {
+  transform: rotate(-90deg);
+}
+
+.activity-content {
+  margin-top: 0.35rem;
 }
 
 .activity-list {
   display: grid;
-  margin-top: 0.35rem;
+}
+
+.activity-more {
+  margin: 0.55rem 0 0;
+  color: var(--muted);
+  font-size: 0.8rem;
 }
 
 .activity-list .empty-state {
@@ -938,7 +984,8 @@ main {
   }
 
   .address-title {
-    flex: 1 1 12rem;
+    flex: 1 1 0;
+    min-width: 0;
   }
 
   .address-details {
@@ -1012,6 +1059,18 @@ main {
 
   .address-card {
     padding: 0.65rem 0.75rem;
+  }
+
+  .address-card h3 {
+    font-size: 0.9rem;
+  }
+
+  .address-title {
+    gap: 0.4rem;
+  }
+
+  .address-actions {
+    gap: 0.1rem;
   }
 
   .address-action {

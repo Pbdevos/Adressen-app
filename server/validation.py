@@ -2,10 +2,19 @@ import re
 import unicodedata
 
 TEXT_FIELDS = ("first_name", "last_name", "street", "house_number", "postal_code", "city")
+CATEGORIES = ("familie", "vrienden", "overig")
+CATEGORY_ALIASES = {
+    "vrienden/collega's": "vrienden",
+    "vrienden/collegas": "vrienden",
+    "collega's": "vrienden",
+    "collegas": "vrienden",
+}
 FIELD_ALIASES = {
     "id": "id",
     "address_id": "id",
     "adres_id": "id",
+    "category": "category",
+    "categorie": "category",
     "first_name": "first_name",
     "firstname": "first_name",
     "voornaam": "first_name",
@@ -57,6 +66,7 @@ MAX_LENGTHS = {
     "house_number": 30,
     "postal_code": 20,
     "city": 100,
+    "category": 30,
     "address_line": 200,
 }
 CAMEL_FIELDS = {
@@ -66,6 +76,7 @@ CAMEL_FIELDS = {
     "house_number": "houseNumber",
     "postal_code": "postalCode",
     "city": "city",
+    "category": "category",
     "christmas_years": "christmasYears",
 }
 
@@ -120,6 +131,7 @@ def normalize_address(data):
         raise ValueError("Elk adres moet een object zijn.")
     values = {field: "" for field in TEXT_FIELDS}
     values["christmas_years"] = []
+    values["category"] = "overig"
     values["id"] = None
     address_line = ""
     for key, value in data.items():
@@ -140,6 +152,10 @@ def normalize_address(data):
             address_line = clean_text(value, field)
         else:
             values[field] = clean_text(value, field)
+    category = values["category"].casefold() or "overig"
+    values["category"] = CATEGORY_ALIASES.get(category, category)
+    if values["category"] not in CATEGORIES:
+        raise ValueError("Categorie moet familie, vrienden of overig zijn.")
     if address_line:
         street, house_number = split_address_line(address_line)
         if not values["street"]:

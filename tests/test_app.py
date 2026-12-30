@@ -1,4 +1,5 @@
 import json
+import sqlite3
 import tempfile
 import threading
 import unittest
@@ -22,12 +23,14 @@ class ValidationAndFormatTests(unittest.TestCase):
             "straat_huisnummer": "Dorpsstraat 12A",
             "postcode": "1234 AB",
             "plaats": "Amsterdam",
+            "categorie": "familie",
             "kerstkaartjaren": "2024, 2025;2024",
         })
         self.assertEqual(address["first_name"], "Jan")
         self.assertEqual(address["last_name"], "Jansen")
         self.assertEqual(address["street"], "Dorpsstraat")
         self.assertEqual(address["house_number"], "12A")
+        self.assertEqual(address["category"], "familie")
         self.assertEqual(address["christmas_years"], [2024, 2025])
 
     def test_camel_case_export_can_be_imported(self):
@@ -36,19 +39,24 @@ class ValidationAndFormatTests(unittest.TestCase):
             "lastName": "de Vries",
             "houseNumber": "8",
             "postalCode": "3456 CD",
+            "category": "Vrienden/collega's",
             "christmasYears": [2026],
         })
         self.assertEqual(address["first_name"], "Sam")
         self.assertEqual(address["house_number"], "8")
+        self.assertEqual(address["category"], "vrienden")
         self.assertEqual(address["christmas_years"], [2026])
 
-    def test_name_and_years_are_validated(self):
+    def test_name_years_and_category_are_validated(self):
         with self.assertRaises(ValueError):
             normalize_address({"city": "Amsterdam"})
         with self.assertRaises(ValueError):
             normalize_address({"firstName": "Jan", "christmasYears": "20x4"})
         with self.assertRaises(ValueError):
             normalize_address({"firstName": "Jan", "christmasYears": [1800]})
+        with self.assertRaises(ValueError):
+            normalize_address({"firstName": "Jan", "category": "onbekend"})
+        self.assertEqual(normalize_address({"firstName": "Jan"})["category"], "overig")
 
     def test_labeled_text_round_trip(self):
         original = {
@@ -59,12 +67,14 @@ class ValidationAndFormatTests(unittest.TestCase):
             "houseNumber": "12",
             "postalCode": "1234 AB",
             "city": "Amsterdam",
+            "category": "familie",
             "christmasYears": [2024, 2025],
         }
         entries = parse_import_text(addresses_to_text([original]))
         normalized = normalize_address(entries[0])
         self.assertEqual(normalized["first_name"], "Jan")
         self.assertEqual(normalized["house_number"], "12")
+        self.assertEqual(normalized["category"], "familie")
         self.assertEqual(normalized["christmas_years"], [2024, 2025])
 
     def test_csv_and_json_round_trip(self):
@@ -76,10 +86,12 @@ class ValidationAndFormatTests(unittest.TestCase):
             "houseNumber": "8",
             "postalCode": "3456 CD",
             "city": "Utrecht",
+            "category": "vrienden",
             "christmasYears": [2025, 2026],
         }
         csv_entry = parse_import_text(addresses_to_csv([address]))[0]
         self.assertEqual(normalize_address(csv_entry)["city"], "Utrecht")
+        self.assertEqual(normalize_address(csv_entry)["category"], "vrienden")
         json_entry = parse_import_text(addresses_to_json([address]))[0]
         self.assertEqual(normalize_address(json_entry)["id"], 2)
         self.assertEqual(normalize_address(json_entry)["christmas_years"], [2025, 2026])
@@ -96,6 +108,7 @@ class DatabaseTests(unittest.TestCase):
             "houseNumber": "12",
             "postalCode": "1234 AB",
             "city": "Amsterdam",
+            "category": "familie",
             "christmasYears": [2024],
         })
 
@@ -104,6 +117,7 @@ class DatabaseTests(unittest.TestCase):
 
     def test_create_update_cards_and_activities(self):
         created = self.database.create_address(self.address, "Sam")
+        self.assertEqual(created["category"], "familie")
         self.assertEqual(created["christmasYears"], [2024])
         updated = self.database.set_christmas_year(created["id"], 2025, True, "Alex")
         self.assertEqual(updated["christmasYears"], [2024, 2025])
@@ -122,12 +136,14 @@ class DatabaseTests(unittest.TestCase):
     def test_import_updates_duplicates_and_merges_years(self):
         created = self.database.create_address(self.address, "Sam")
         duplicate = dict(self.address)
+        duplicate["category"] = "vrienden"
         duplicate["christmas_years"] = [2025]
         result = self.database.import_addresses([duplicate], "Import")
         self.assertEqual(result, {"received": 1, "created": 0, "updated": 1})
         addresses = self.database.list_addresses()
         self.assertEqual(len(addresses), 1)
         self.assertEqual(addresses[0]["id"], created["id"])
+        self.assertEqual(addresses[0]["category"], "vrienden")
         self.assertEqual(addresses[0]["christmasYears"], [2024, 2025])
 
     def test_search_and_card_filter(self):
@@ -137,6 +153,29 @@ class DatabaseTests(unittest.TestCase):
         self.assertEqual(len(self.database.list_addresses(search="amster")), 1)
         self.assertEqual(len(self.database.list_addresses(year=2024, card_status="with")), 1)
         self.assertEqual(len(self.database.list_addresses(year=2024, card_status="without")), 1)
+
+    def test_legacy_database_adds_default_category(self):
+        path = Path(self.tempdir.name) / "legacy.db"
+        with sqlite3.connect(path) as connection:
+            connection.executescript("""
+                CREATE TABLE addresses (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    first_name TEXT NOT NULL DEFAULT '',
+                    last_name TEXT NOT NULL DEFAULT '',
+                    street TEXT NOT NULL DEFAULT '',
+                    house_number TEXT NOT NULL DEFAULT '',
+                    postal_code TEXT NOT NULL DEFAULT '',
+                    city TEXT NOT NULL DEFAULT '',
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                );
+                INSERT INTO addresses(first_name, last_name, created_at, updated_at)
+                VALUES ('Jan', 'Jansen', '2025-01-01T00:00:00Z', '2025-01-01T00:00:00Z');
+            """)
+        database = Database(path)
+        address = database.get_address(1)
+        self.assertEqual(address["firstName"], "Jan")
+        self.assertEqual(address["category"], "overig")
 
 
 class ApiTests(unittest.TestCase):
@@ -201,28 +240,37 @@ class ApiTests(unittest.TestCase):
             "houseNumber": "12",
             "postalCode": "1234 AB",
             "city": "Amsterdam",
+            "category": "vrienden",
             "christmasYears": [2025],
         }
         status, created, _ = self.json_request("POST", "/api/addresses", payload)
         self.assertEqual(status, 201)
         address_id = created["address"]["id"]
+        self.assertEqual(created["address"]["category"], "vrienden")
         status, fetched, _ = self.json_request("GET", f"/api/addresses/{address_id}")
         self.assertEqual(status, 200)
         self.assertEqual(fetched["address"]["city"], "Amsterdam")
         payload["city"] = "Haarlem"
+        payload["category"] = "familie"
         status, updated, _ = self.json_request("PUT", f"/api/addresses/{address_id}", payload)
         self.assertEqual(status, 200)
         self.assertEqual(updated["address"]["city"], "Haarlem")
+        self.assertEqual(updated["address"]["category"], "familie")
         status, activities, _ = self.json_request("GET", "/api/activities")
         self.assertEqual(status, 200)
         self.assertEqual(activities["activities"][0]["action"], "updated")
+        self.assertEqual(activities["total"], 2)
+        status, limited, _ = self.json_request("GET", "/api/activities?limit=1")
+        self.assertEqual(status, 200)
+        self.assertEqual(len(limited["activities"]), 1)
+        self.assertEqual(limited["total"], 2)
         status, _, _ = self.json_request("DELETE", f"/api/addresses/{address_id}")
         self.assertEqual(status, 200)
         status, _, _ = self.json_request("GET", f"/api/addresses/{address_id}")
         self.assertEqual(status, 404)
 
     def test_import_export_and_origin_check(self):
-        text = "Voornaam: Jan\nAchternaam: Jansen\nStraat: Dorpsstraat\nHuisnummer: 12\nPostcode: 1234 AB\nPlaats: Amsterdam\nKerstkaartjaren: 2025\n"
+        text = "Voornaam: Jan\nAchternaam: Jansen\nStraat: Dorpsstraat\nHuisnummer: 12\nPostcode: 1234 AB\nPlaats: Amsterdam\nCategorie: familie\nKerstkaartjaren: 2025\n"
         status, body, _ = self.request(
             "POST", "/api/import", raw=text.encode("utf-8"), headers={"Content-Type": "text/plain"}
         )
@@ -231,6 +279,7 @@ class ApiTests(unittest.TestCase):
         status, body, headers = self.request("GET", "/api/export?format=csv")
         self.assertEqual(status, 200)
         self.assertIn("Jan", body.decode("utf-8"))
+        self.assertIn("familie", body.decode("utf-8"))
         self.assertIn("attachment", headers["Content-Disposition"])
         status, error, _ = self.json_request(
             "POST", "/api/addresses", {"firstName": "Alex"}, headers={"Origin": "https://evil.example"}
