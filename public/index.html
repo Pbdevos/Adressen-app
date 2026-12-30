@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#245c46">
+  <meta name="theme-color" content="#ffffff">
   <meta name="description" content="Een privé adresboek voor familie en vrienden, met kerstkaarten en activiteiten.">
   <title>Adressen</title>
   <link rel="manifest" href="/manifest.webmanifest">
@@ -15,10 +15,9 @@
 <body>
   <header class="app-header">
     <div class="brand">
-      <img src="/icon-192.png" alt="" width="48" height="48">
       <div>
         <h1>Adressen</h1>
-        <p>Ons gedeelde adresboek</p>
+        <p><span aria-hidden="true">🦊</span> Familie de Vos</p>
       </div>
     </div>
     <div class="header-controls">
@@ -27,27 +26,28 @@
         <span>Actief als</span>
         <input id="user-name" maxlength="100" autocomplete="name" value="Lokale gebruiker">
       </label>
-      <label class="theme-control">
-        <span>Thema</span>
-        <select id="theme-select" aria-label="Kleurthema">
-          <option value="licht">Licht</option>
-          <option value="donker">Donker</option>
-          <option value="ocean">Ocean</option>
-          <option value="warm">Warm</option>
-        </select>
-      </label>
     </div>
   </header>
 
   <nav class="tabs" aria-label="Hoofdnavigatie">
     <button type="button" class="tab active" data-view="addresses">Adressen</button>
     <button type="button" class="tab" data-view="cards">Kerstkaarten</button>
-    <button type="button" class="tab" data-view="activity">Laatste activiteit</button>
-    <button type="button" class="tab" data-view="transfer">Import / export</button>
+    <button type="button" class="tab settings-tab" data-view="settings" aria-label="Instellingen" title="Instellingen"><span aria-hidden="true">⚙</span></button>
   </nav>
 
   <main>
     <section id="view-addresses" class="view">
+      <details id="activity-panel" class="activity-panel">
+        <summary>
+          <span class="activity-summary-heading">Laatste activiteit <span class="activity-chevron" aria-hidden="true">▾</span></span>
+          <span id="activity-preview" class="activity-preview">geen updates</span>
+        </summary>
+        <div class="activity-details">
+          <div id="activity-list" class="activity-list"></div>
+          <button type="button" id="refresh-activity" class="secondary small">Vernieuw</button>
+        </div>
+      </details>
+
       <div class="section-heading">
         <div>
           <h2>Adresboek</h2>
@@ -95,19 +95,28 @@
       <div id="card-list" class="card-list"></div>
     </section>
 
-    <section id="view-activity" class="view" hidden>
+    <section id="view-settings" class="view" hidden>
       <div class="section-heading">
         <div>
-          <h2>Laatste activiteit</h2>
-          <p class="muted">Wie heeft onlangs wat gewijzigd?</p>
+          <h2>Instellingen</h2>
+          <p class="muted">Pas de weergave aan en beheer je adresgegevens.</p>
         </div>
-        <button type="button" id="refresh-activity" class="secondary">Vernieuwen</button>
       </div>
-      <div id="activity-list" class="activity-list"></div>
-    </section>
+      <section class="panel settings-panel">
+        <h3>Thema</h3>
+        <p class="muted">Licht is standaard wit met zwarte knoppen.</p>
+        <label class="field theme-control">
+          <span>Kleurthema</span>
+          <select id="theme-select" aria-label="Kleurthema">
+            <option value="licht">Licht</option>
+            <option value="donker">Donker</option>
+            <option value="ocean">Ocean</option>
+            <option value="warm">Warm</option>
+          </select>
+        </label>
+      </section>
 
-    <section id="view-transfer" class="view" hidden>
-      <div class="section-heading">
+      <div class="section-heading settings-subheading">
         <div>
           <h2>Import / export</h2>
           <p class="muted">Kopieer adresgegevens als tekst of maak een back-up.</p>
@@ -143,6 +152,8 @@
       </div>
     </section>
   </main>
+
+  <footer class="app-footer">Versie v0.2</footer>
 
   <dialog id="address-dialog" class="address-dialog">
     <form id="address-form">
