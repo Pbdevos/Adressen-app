@@ -280,7 +280,11 @@ def make_handler(config, database, push_service):
                 if not isinstance(endpoint, str) or not endpoint or len(endpoint) > 4096:
                     raise ApiError(400, "Geef een geldige push-endpoint op.")
                 database.delete_push_subscription(endpoint, owner)
-                self.send_json(200, {"debugEnabled": False, "nextTestAt": None})
+                self.send_json(200, {
+                    "subscribed": False,
+                    "debugEnabled": False,
+                    "nextTestAt": None,
+                })
                 return
             raise ApiError(405, "Methode niet toegestaan.")
 

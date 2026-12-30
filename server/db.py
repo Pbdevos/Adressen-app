@@ -52,9 +52,22 @@ CREATE TABLE IF NOT EXISTS push_subscriptions (
     updated_at TEXT NOT NULL,
     last_attempt_at TEXT
 );
+CREATE TABLE IF NOT EXISTS push_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    event_type TEXT NOT NULL,
+    action TEXT NOT NULL,
+    address_id INTEGER,
+    year INTEGER,
+    address_name TEXT NOT NULL DEFAULT '',
+    actor TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL
+);
 CREATE INDEX IF NOT EXISTS idx_addresses_name ON addresses(last_name, first_name);
 CREATE INDEX IF NOT EXISTS idx_activities_created ON activities(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_push_subscriptions_due ON push_subscriptions(debug_enabled, last_attempt_at);
+CREATE INDEX IF NOT EXISTS idx_push_events_created ON push_events(event_type, created_at, id);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_push_events_pending_card ON push_events(address_id, year)
+    WHERE event_type = 'christmas_card';
 """
 
 UPDATE_DETAIL_GROUPS = (
@@ -379,6 +392,66 @@ class Database:
                 (attempted_at, endpoint),
             )
 
+    def list_push_subscriptions(self):
+        with self.connection() as connection:
+            rows = connection.execute(
+                "SELECT * FROM push_subscriptions ORDER BY created_at, endpoint"
+            ).fetchall()
+            return [self.push_subscription_dict(row) for row in rows]
+
+    def queue_push_event(self, connection, event_type, action, address_id, year, name, actor, created_at):
+        connection.execute(
+            """
+            INSERT OR IGNORE INTO push_events(
+                event_type, action, address_id, year, address_name, actor, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?)
+            """,
+            (event_type, action, address_id, year, name, actor[:150], created_at),
+        )
+
+    def push_event_dict(self, row):
+        return {
+            "id": row["id"],
+            "eventType": row["event_type"],
+            "action": row["action"],
+            "addressId": row["address_id"],
+            "year": row["year"],
+            "addressName": row["address_name"],
+            "actor": row["actor"],
+            "createdAt": row["created_at"],
+        }
+
+    def list_push_events(self, event_type, cutoff=None):
+        query = "SELECT * FROM push_events WHERE event_type = ?"
+        parameters = [event_type]
+        if cutoff is not None:
+            query += " AND created_at <= ?"
+            parameters.append(cutoff)
+        query += " ORDER BY id"
+        with self.connection() as connection:
+            rows = connection.execute(query, parameters).fetchall()
+            return [self.push_event_dict(row) for row in rows]
+
+    def list_christmas_card_batch(self, cutoff):
+        with self.connection() as connection:
+            oldest = connection.execute(
+                "SELECT MIN(created_at) AS oldest FROM push_events WHERE event_type = 'christmas_card'"
+            ).fetchone()["oldest"]
+            if oldest is None or oldest > cutoff:
+                return []
+            rows = connection.execute(
+                "SELECT * FROM push_events WHERE event_type = 'christmas_card' ORDER BY id"
+            ).fetchall()
+            return [self.push_event_dict(row) for row in rows]
+
+    def delete_push_events(self, event_ids):
+        if not event_ids:
+            return
+        with self.connection() as connection:
+            connection.executemany(
+                "DELETE FROM push_events WHERE id = ?", ((event_id,) for event_id in event_ids)
+            )
+
     def years_for(self, connection, address_id):
         rows = connection.execute(
             "SELECT year FROM christmas_cards WHERE address_id = ? ORDER BY year",
@@ -472,11 +545,25 @@ class Database:
                 "INSERT INTO christmas_cards(address_id, year, created_at, created_by) VALUES (?, ?, ?, ?)",
                 (address_id, year, created_at, actor[:150]),
             )
+            self.queue_push_event(
+                connection, "christmas_card", "added", address_id, year,
+                display_name(data), actor, created_at,
+            )
         return address_id
 
     def update_in_connection(self, connection, address_id, data, actor, updated_at, merge_years=False):
         existing_years = self.years_for(connection, address_id)
         years = sorted(set(existing_years) | set(data["christmas_years"])) if merge_years else data["christmas_years"]
+        for year in sorted(set(existing_years) - set(years)):
+            connection.execute(
+                "DELETE FROM push_events WHERE event_type = 'christmas_card' AND address_id = ? AND year = ?",
+                (address_id, year),
+            )
+        for year in sorted(set(years) - set(existing_years)):
+            self.queue_push_event(
+                connection, "christmas_card", "added", address_id, year,
+                display_name(data), actor, updated_at,
+            )
         connection.execute(
             """
             UPDATE addresses
@@ -499,7 +586,11 @@ class Database:
         with self.connection() as connection:
             now = utc_now()
             address_id = self.insert_address(connection, data, actor, now)
-            self.record_activity(connection, "created", address_id, f"{display_name(data)} toegevoegd", actor, now)
+            name = display_name(data)
+            self.record_activity(connection, "created", address_id, f"{name} toegevoegd", actor, now)
+            self.queue_push_event(
+                connection, "address", "created", address_id, None, name, actor, now
+            )
             return self.get_in_connection(connection, address_id)
 
     def update_address(self, address_id, data, actor):
@@ -508,14 +599,18 @@ class Database:
             details = address_update_details(existing, data)
             now = utc_now()
             self.update_in_connection(connection, address_id, data, actor, now)
+            name = display_name(data)
             self.record_activity(
                 connection,
                 "updated",
                 address_id,
-                f"{display_name(data)} bijgewerkt",
+                f"{name} bijgewerkt",
                 actor,
                 now,
                 details,
+            )
+            self.queue_push_event(
+                connection, "address", "updated", address_id, None, name, actor, now
             )
             return self.get_in_connection(connection, address_id)
 
@@ -523,8 +618,16 @@ class Database:
         with self.connection() as connection:
             address = self.get_in_connection(connection, address_id)
             name = display_name(address)
+            now = utc_now()
+            connection.execute(
+                "DELETE FROM push_events WHERE event_type = 'christmas_card' AND address_id = ?",
+                (address_id,),
+            )
             connection.execute("DELETE FROM addresses WHERE id = ?", (address_id,))
-            self.record_activity(connection, "deleted", None, f"{name} verwijderd", actor)
+            self.record_activity(connection, "deleted", None, f"{name} verwijderd", actor, now)
+            self.queue_push_event(
+                connection, "address", "deleted", address_id, None, name, actor, now
+            )
 
     def set_christmas_year(self, address_id, year, present, actor):
         with self.connection() as connection:
@@ -545,6 +648,16 @@ class Database:
                 action = "christmas_card_removed"
                 summary = f"Markering kerstkaart {year} voor {display_name(address)} verwijderd"
             if cursor.rowcount:
+                if present:
+                    self.queue_push_event(
+                        connection, "christmas_card", "added", address_id, year,
+                        display_name(address), actor, now,
+                    )
+                else:
+                    connection.execute(
+                        "DELETE FROM push_events WHERE event_type = 'christmas_card' AND address_id = ? AND year = ?",
+                        (address_id, year),
+                    )
                 connection.execute("UPDATE addresses SET updated_at = ? WHERE id = ?", (now, address_id))
                 self.record_activity(connection, action, address_id, summary, actor, now)
             return self.get_in_connection(connection, address_id)
@@ -597,12 +710,16 @@ class Database:
                 else:
                     self.update_in_connection(connection, match["id"], data, actor, now, merge_years=True)
                     updated += 1
+            summary = f"{len(entries)} adressen geïmporteerd ({created} nieuw, {updated} bijgewerkt)"
             self.record_activity(
                 connection,
                 "imported",
                 None,
-                f"{len(entries)} adressen geïmporteerd ({created} nieuw, {updated} bijgewerkt)",
+                summary,
                 actor,
                 now,
+            )
+            self.queue_push_event(
+                connection, "address", "imported", None, None, summary, actor, now
             )
         return {"received": len(entries), "created": created, "updated": updated}

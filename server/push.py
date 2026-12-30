@@ -13,6 +13,8 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from pywebpush import WebPushException, webpush
 
 PUSH_INTERVAL = timedelta(minutes=5)
+CARD_BATCH_INTERVAL = timedelta(hours=1)
+NOTIFICATION_TTL = 24 * 60 * 60
 
 
 def iso_timestamp(value):
@@ -117,36 +119,66 @@ class PushService:
 
     def status(self, subscription, now=None):
         now = now or datetime.now(timezone.utc)
-        if not subscription or not subscription["debugEnabled"]:
-            return {"debugEnabled": False, "nextTestAt": None}
+        if not subscription:
+            return {"subscribed": False, "debugEnabled": False, "nextTestAt": None}
+        if not subscription["debugEnabled"]:
+            return {"subscribed": True, "debugEnabled": False, "nextTestAt": None}
         last_attempt = subscription["lastAttemptAt"]
         if last_attempt is None:
             next_test = now
         else:
             previous = datetime.fromisoformat(last_attempt.replace("Z", "+00:00"))
             next_test = previous + PUSH_INTERVAL
-        return {"debugEnabled": True, "nextTestAt": iso_timestamp(next_test)}
+        return {
+            "subscribed": True,
+            "debugEnabled": True,
+            "nextTestAt": iso_timestamp(next_test),
+        }
 
-    def send(self, subscription, now):
-        local_time = now.astimezone(ZoneInfo(subscription["timeZone"]))
-        payload = json.dumps({
-            "title": "Adressen debug",
-            "body": f"Test pushbericht om {local_time:%H:%M:%S} ({subscription['timeZone']})",
-            "icon": "/icon-192.png",
-            "tag": "adressen-debug",
-            "data": {"url": "/", "sentAt": iso_timestamp(now)},
-        }, ensure_ascii=False)
+    def send_payload(self, subscription, payload, ttl):
+        data = payload if isinstance(payload, str) else json.dumps(payload, ensure_ascii=False)
         return self.sender(
             subscription_info={
                 "endpoint": subscription["endpoint"],
                 "keys": {"p256dh": subscription["p256dh"], "auth": subscription["auth"]},
             },
-            data=payload,
+            data=data,
             vapid_private_key=self.private_key,
             vapid_claims={"sub": self.config.vapid_subject},
             timeout=10,
-            ttl=int(PUSH_INTERVAL.total_seconds()),
+            ttl=ttl,
         )
+
+    def debug_payload(self, subscription, now):
+        local_time = now.astimezone(ZoneInfo(subscription["timeZone"]))
+        return {
+            "title": "Adressen debug",
+            "body": f"Test pushbericht om {local_time:%H:%M:%S} ({subscription['timeZone']})",
+            "icon": "/icon-192.png",
+            "tag": "adressen-debug",
+            "data": {"url": "/", "sentAt": iso_timestamp(now)},
+        }
+
+    def send(self, subscription, now):
+        return self.send_payload(
+            subscription,
+            self.debug_payload(subscription, now),
+            int(PUSH_INTERVAL.total_seconds()),
+        )
+
+    def deliver(self, subscription, payload, ttl, label):
+        try:
+            self.send_payload(subscription, payload, ttl)
+            return True
+        except WebPushException as error:
+            if error.status_code in (404, 410):
+                self.database.delete_push_subscription(
+                    subscription["endpoint"], subscription["owner"]
+                )
+            sys.stderr.write(f"{label} mislukt met status {error.status_code or 'onbekend'}.\n")
+        except Exception as error:
+            sys.stderr.write(f"{label} mislukt: {type(error).__name__}.\n")
+        return False
 
     def send_due(self, now=None):
         now = now or datetime.now(timezone.utc)
@@ -154,20 +186,101 @@ class PushService:
         sent = 0
         for subscription in due:
             self.database.mark_push_attempt(subscription["endpoint"], iso_timestamp(now))
-            try:
-                self.send(subscription, now)
+            if self.deliver(
+                subscription,
+                self.debug_payload(subscription, now),
+                int(PUSH_INTERVAL.total_seconds()),
+                "Test-push",
+            ):
                 sent += 1
-            except WebPushException as error:
-                if error.status_code in (404, 410):
-                    self.database.delete_push_subscription(
-                        subscription["endpoint"], subscription["owner"]
-                    )
-                sys.stderr.write(
-                    f"Test-push mislukt met status {error.status_code or 'onbekend'}.\n"
-                )
-            except Exception as error:
-                sys.stderr.write(f"Test-push mislukt: {type(error).__name__}.\n")
         return {"attempted": len(due), "sent": sent}
+
+    def send_to_all(self, payload):
+        subscriptions = self.database.list_push_subscriptions()
+        sent = 0
+        for subscription in subscriptions:
+            if self.deliver(subscription, payload, NOTIFICATION_TTL, "Pushmelding"):
+                sent += 1
+        return {"attempted": len(subscriptions), "sent": sent}
+
+    def address_payload(self, event, now):
+        titles = {
+            "created": "Adres toegevoegd",
+            "updated": "Adres gewijzigd",
+            "deleted": "Adres verwijderd",
+            "imported": "Adressen geïmporteerd",
+        }
+        verbs = {"created": "toegevoegd", "updated": "gewijzigd", "deleted": "verwijderd"}
+        action = event["action"]
+        if action == "imported":
+            body = f"{event['actor']}: {event['addressName']}."
+        else:
+            body = f"{event['addressName']} — {verbs[action]} door {event['actor']}."
+        return {
+            "title": titles[action],
+            "body": body,
+            "icon": "/icon-192.png",
+            "tag": f"adressen-address-{event['id']}",
+            "data": {"url": "/", "eventId": event["id"], "sentAt": iso_timestamp(now)},
+        }
+
+    def send_address_events(self, now):
+        events = self.database.list_push_events("address", iso_timestamp(now))
+        result = {"events": 0, "attempted": 0, "sent": 0}
+        for event in events:
+            delivery = self.send_to_all(self.address_payload(event, now))
+            self.database.delete_push_events([event["id"]])
+            result["events"] += 1
+            result["attempted"] += delivery["attempted"]
+            result["sent"] += delivery["sent"]
+        return result
+
+    def christmas_card_payload(self, events, now):
+        count = len({event["addressId"] for event in events})
+        noun = "adres" if count == 1 else "adressen"
+        verb = "is" if count == 1 else "zijn"
+        noun_card = "een kerstkaart" if count == 1 else "kerstkaarten"
+        return {
+            "title": "Kerstkaarten verstuurd",
+            "body": f"Bij {count} {noun} {verb} {noun_card} als verstuurd gemarkeerd.",
+            "icon": "/icon-192.png",
+            "tag": "adressen-christmas-cards",
+            "data": {
+                "url": "/",
+                "eventIds": [event["id"] for event in events],
+                "sentAt": iso_timestamp(now),
+            },
+        }
+
+    def send_christmas_card_batch(self, now):
+        events = self.database.list_christmas_card_batch(
+            iso_timestamp(now - CARD_BATCH_INTERVAL)
+        )
+        if not events:
+            return {"events": 0, "attempted": 0, "sent": 0}
+        delivery = self.send_to_all(self.christmas_card_payload(events, now))
+        self.database.delete_push_events([event["id"] for event in events])
+        return {
+            "events": 1,
+            "attempted": delivery["attempted"],
+            "sent": delivery["sent"],
+        }
+
+    def send_event_notifications(self, now=None):
+        now = now or datetime.now(timezone.utc)
+        addresses = self.send_address_events(now)
+        cards = self.send_christmas_card_batch(now)
+        return {
+            key: addresses[key] + cards[key]
+            for key in ("events", "attempted", "sent")
+        }
+
+    def send_pending(self, now=None):
+        now = now or datetime.now(timezone.utc)
+        return {
+            "debug": self.send_due(now),
+            "events": self.send_event_notifications(now),
+        }
 
 
 class PushScheduler:
@@ -181,13 +294,13 @@ class PushScheduler:
         if self.thread and self.thread.is_alive():
             return
         self.stop_event.clear()
-        self.thread = threading.Thread(target=self.run, name="push-debug", daemon=True)
+        self.thread = threading.Thread(target=self.run, name="push-notifications", daemon=True)
         self.thread.start()
 
     def run(self):
         while not self.stop_event.is_set():
             try:
-                self.service.send_due()
+                self.service.send_pending()
             except Exception as error:
                 sys.stderr.write(f"Pushplanner mislukt: {type(error).__name__}.\n")
             self.stop_event.wait(self.poll_seconds)
