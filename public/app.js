@@ -469,11 +469,34 @@ async function loadSession() {
   }
 }
 
+function syncSnowfall(theme) {
+  const container = byId("snowfall");
+  if (theme !== "kerst") {
+    container.replaceChildren();
+    return;
+  }
+  if (container.childElementCount) {
+    return;
+  }
+  const flakes = Array.from({ length: 32 }, (_, index) => {
+    const flake = makeElement("span", "snowflake");
+    flake.style.setProperty("--left", `${(index * 37) % 100}%`);
+    flake.style.setProperty("--size", `${3 + (index % 4) * 2}px`);
+    flake.style.setProperty("--duration", `${8 + (index % 6) * 1.5}s`);
+    flake.style.setProperty("--delay", `${-(index % 12) * 1.25}s`);
+    flake.style.setProperty("--drift", `${-50 + (index % 5) * 25}px`);
+    flake.style.setProperty("--opacity", String(0.35 + (index % 4) * 0.15));
+    return flake;
+  });
+  container.append(...flakes);
+}
+
 function applyTheme(theme) {
   document.documentElement.dataset.theme = theme;
   byId("theme-select").value = theme;
   storageSet("adressen-theme", theme);
-  const colors = { licht: "#ffffff", donker: "#1f1f1f", ocean: "#21617e", warm: "#8a4f2d" };
+  syncSnowfall(theme);
+  const colors = { licht: "#f4f7fa", donker: "#0b0f17", ocean: "#21617e", warm: "#8a4f2d", kerst: "#071d38" };
   document.querySelector('meta[name="theme-color"]').setAttribute("content", colors[theme] || colors.licht);
 }
 
@@ -539,7 +562,7 @@ function bindEvents() {
 
 async function init() {
   const savedTheme = storageGet("adressen-theme");
-  const themes = ["licht", "donker", "ocean", "warm"];
+  const themes = ["licht", "donker", "ocean", "warm", "kerst"];
   applyTheme(themes.includes(savedTheme) ? savedTheme : "licht");
   bindEvents();
   try {

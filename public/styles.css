@@ -1,36 +1,52 @@
 :root,
 [data-theme="licht"] {
   color-scheme: light;
-  --bg: #ffffff;
+  --bg: #f4f7fa;
   --surface: #ffffff;
-  --surface-alt: #f2f2f2;
-  --text: #111111;
-  --muted: #666666;
-  --primary: #111111;
+  --surface-alt: #edf2f7;
+  --text: #111827;
+  --muted: #6b7280;
+  --primary: #111827;
   --primary-hover: #000000;
   --on-primary: #ffffff;
-  --accent: #e6e6e6;
-  --border: #d9d9d9;
-  --danger: #a33d3d;
-  --danger-bg: #fff0f0;
-  --shadow: 0 8px 26px rgba(0, 0, 0, 0.08);
+  --accent: #e9eef3;
+  --border: #dfe5ec;
+  --tab-active-bg: #111827;
+  --tab-active-text: #ffffff;
+  --info: #159fd4;
+  --success: #16a34a;
+  --warning: #ea580c;
+  --pink: #ec4899;
+  --badge-bg: #e7f5fb;
+  --badge-text: #087ea9;
+  --danger: #b42318;
+  --danger-bg: #fff1f0;
+  --shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 8px 24px rgba(16, 24, 40, 0.05);
 }
 
 [data-theme="donker"] {
   color-scheme: dark;
-  --bg: #1f1f1f;
-  --surface: #2b2b2b;
-  --surface-alt: #3a3a3a;
-  --text: #f2f2f2;
-  --muted: #b8b8b8;
-  --primary: #e6e6e6;
-  --primary-hover: #ffffff;
-  --on-primary: #111111;
-  --accent: #444444;
-  --border: #4a4a4a;
-  --danger: #ffaaaa;
-  --danger-bg: #3b2426;
-  --shadow: 0 8px 26px rgba(0, 0, 0, 0.32);
+  --bg: #0b0f17;
+  --surface: #151b29;
+  --surface-alt: #202a3c;
+  --text: #edf1f8;
+  --muted: #8b94a7;
+  --primary: #3b82f6;
+  --primary-hover: #4c8dff;
+  --on-primary: #ffffff;
+  --accent: #242c3f;
+  --border: #2a3348;
+  --tab-active-bg: #2a3245;
+  --tab-active-text: #f4f7fc;
+  --info: #45b7e8;
+  --success: #34d399;
+  --warning: #fb923c;
+  --pink: #f472b6;
+  --badge-bg: #12384a;
+  --badge-text: #7dd3fc;
+  --danger: #fda4af;
+  --danger-bg: #3b1d2a;
+  --shadow: 0 10px 28px rgba(0, 0, 0, 0.24);
 }
 
 [data-theme="ocean"] {
@@ -45,6 +61,14 @@
   --on-primary: #ffffff;
   --accent: #d5eaf5;
   --border: #cbdde8;
+  --tab-active-bg: #d5eaf5;
+  --tab-active-text: #152c3d;
+  --info: #21617e;
+  --success: #16806a;
+  --warning: #c65d21;
+  --pink: #c13d78;
+  --badge-bg: #d5eaf5;
+  --badge-text: #152c3d;
   --danger: #a33d5b;
   --danger-bg: #fff0f4;
   --shadow: 0 8px 26px rgba(27, 68, 91, 0.09);
@@ -62,9 +86,42 @@
   --on-primary: #ffffff;
   --accent: #f2dfc8;
   --border: #e8d8c5;
+  --tab-active-bg: #f2dfc8;
+  --tab-active-text: #38271d;
+  --info: #8a4f2d;
+  --success: #47785a;
+  --warning: #b5532a;
+  --pink: #b83d73;
+  --badge-bg: #f2dfc8;
+  --badge-text: #38271d;
   --danger: #a33d3d;
   --danger-bg: #fff0ed;
   --shadow: 0 8px 26px rgba(93, 57, 32, 0.08);
+}
+
+[data-theme="kerst"] {
+  color-scheme: dark;
+  --bg: #071d38;
+  --surface: rgba(12, 35, 63, 0.88);
+  --surface-alt: rgba(28, 60, 94, 0.82);
+  --text: #f4f8ff;
+  --muted: #b7c9e2;
+  --primary: #2f80ed;
+  --primary-hover: #5b9df5;
+  --on-primary: #ffffff;
+  --accent: rgba(70, 130, 180, 0.28);
+  --border: rgba(151, 190, 230, 0.28);
+  --tab-active-bg: rgba(59, 130, 246, 0.42);
+  --tab-active-text: #ffffff;
+  --info: #7dd3fc;
+  --success: #6ee7b7;
+  --warning: #fdba74;
+  --pink: #f9a8d4;
+  --badge-bg: rgba(59, 130, 246, 0.25);
+  --badge-text: #dbeafe;
+  --danger: #fda4af;
+  --danger-bg: rgba(120, 30, 50, 0.45);
+  --shadow: 0 12px 32px rgba(0, 10, 30, 0.28);
 }
 
 * {
@@ -76,11 +133,89 @@
 }
 
 body {
+  min-height: 100vh;
+  min-height: 100dvh;
   margin: 0;
   background: var(--bg);
   color: var(--text);
   font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   line-height: 1.5;
+  transition: background-color 160ms ease, color 160ms ease;
+}
+
+.app-header,
+.tabs,
+main,
+.app-footer {
+  position: relative;
+  z-index: 1;
+}
+
+[data-theme="kerst"] body {
+  background-color: #071d38;
+  background-image:
+    radial-gradient(circle at 15% 25%, rgba(255, 255, 255, 0.85) 0 1px, transparent 1.6px),
+    radial-gradient(circle at 75% 65%, rgba(191, 219, 254, 0.75) 0 1px, transparent 1.8px),
+    radial-gradient(circle at 45% 85%, rgba(255, 255, 255, 0.55) 0 1px, transparent 1.5px),
+    linear-gradient(180deg, #06162e 0%, #0a2749 52%, #123f68 100%);
+  background-size: 173px 173px, 241px 241px, 307px 307px, 100% 100%;
+  background-attachment: fixed;
+}
+
+[data-theme="kerst"] body::before {
+  position: fixed;
+  z-index: 0;
+  inset: 0;
+  background-image:
+    radial-gradient(circle, #ffffff 0 1.5px, transparent 2px),
+    radial-gradient(circle, #bfdbfe 0 1px, transparent 1.8px);
+  background-position: 43px 71px, 123px 197px;
+  background-size: 359px 359px, 431px 431px;
+  content: "";
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+[data-theme="kerst"] .address-card,
+[data-theme="kerst"] .panel,
+[data-theme="kerst"] .activity-panel,
+[data-theme="kerst"] .activity-item,
+[data-theme="kerst"] .card-person,
+[data-theme="kerst"] .filters,
+[data-theme="kerst"] .tab-list,
+[data-theme="kerst"] .settings-tab {
+  backdrop-filter: blur(10px);
+}
+
+.snowfall {
+  display: none;
+}
+
+[data-theme="kerst"] .snowfall {
+  position: fixed;
+  z-index: 3;
+  inset: 0;
+  display: block;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.snowflake {
+  position: absolute;
+  top: -6vh;
+  left: var(--left);
+  width: var(--size);
+  height: var(--size);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, var(--opacity));
+  box-shadow: 0 0 8px rgba(224, 242, 254, 0.75);
+  animation: snowfall var(--duration) linear var(--delay) infinite;
+}
+
+@keyframes snowfall {
+  0% { transform: translate3d(0, -8vh, 0); }
+  50% { transform: translate3d(var(--drift), 52vh, 0); }
+  100% { transform: translate3d(0, 112vh, 0); }
 }
 
 button,
@@ -98,7 +233,7 @@ input[type="file"] {
 
 button {
   border: 1px solid transparent;
-  border-radius: 0.65rem;
+  border-radius: 999px;
   padding: 0.65rem 1rem;
   font-weight: 650;
   transition: background 120ms ease, border-color 120ms ease, transform 120ms ease;
@@ -180,8 +315,9 @@ textarea:focus-visible {
 }
 
 .brand h1 {
-  font-size: 1.55rem;
-  letter-spacing: -0.03em;
+  font-size: 1.8rem;
+  line-height: 1.2;
+  letter-spacing: -0.035em;
 }
 
 .brand p,
@@ -190,7 +326,8 @@ textarea:focus-visible {
 }
 
 .brand p {
-  font-size: 0.9rem;
+  margin-top: 0.3rem;
+  font-size: 0.95rem;
 }
 
 .header-controls {
@@ -224,7 +361,7 @@ select,
 textarea {
   width: 100%;
   border: 1px solid var(--border);
-  border-radius: 0.55rem;
+  border-radius: 0.75rem;
   background: var(--surface);
   color: var(--text);
   padding: 0.65rem 0.75rem;
@@ -247,40 +384,57 @@ small {
 }
 
 .tabs {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
-  gap: 0.35rem;
+  display: flex;
+  align-items: stretch;
+  gap: 0.65rem;
   max-width: 1240px;
   margin: 0 auto;
   padding: 0 1.5rem 1rem;
   overflow: visible;
 }
 
+.tab-list {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.25rem;
+  padding: 0.3rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  box-shadow: var(--shadow);
+}
+
 .tab {
   min-width: 0;
+  padding: 0.6rem 0.75rem;
   background: transparent;
   color: var(--muted);
-  border-radius: 999px;
-  padding: 0.55rem 0.75rem;
+  border-radius: 0.75rem;
   text-align: center;
   white-space: nowrap;
 }
 
 .settings-tab {
   display: inline-flex;
+  flex: 0 0 auto;
   align-items: center;
   justify-content: center;
-  justify-self: end;
-  width: 2.75rem;
-  height: 2.75rem;
+  width: 3.25rem;
+  min-height: 3rem;
   padding: 0;
-  border-radius: 0.65rem;
+  background: var(--surface);
+  border-color: var(--border);
+  border-radius: 1rem;
+  box-shadow: var(--shadow);
+  color: var(--text);
   font-size: 1.25rem;
 }
 
 .tab.active {
-  background: var(--accent);
-  color: var(--text);
+  background: var(--tab-active-bg);
+  color: var(--tab-active-text);
+  box-shadow: 0 2px 6px rgba(16, 24, 40, 0.16);
 }
 
 main {
@@ -324,7 +478,7 @@ main {
   margin-bottom: 1.25rem;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 0.9rem;
+  border-radius: 1rem;
   box-shadow: var(--shadow);
 }
 
@@ -340,7 +494,7 @@ main {
 .card-person {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 0.9rem;
+  border-radius: 1rem;
   box-shadow: var(--shadow);
 }
 
@@ -348,12 +502,36 @@ main {
   display: flex;
   flex-direction: column;
   gap: 0.85rem;
-  padding: 1.15rem;
+  padding: 1.25rem;
 }
 
 .address-card h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
   margin: 0;
   font-size: 1.12rem;
+}
+
+.address-card h3::before {
+  width: 0.65rem;
+  height: 0.65rem;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: var(--info);
+  content: "";
+}
+
+.address-card:nth-child(4n + 2) h3::before {
+  background: var(--success);
+}
+
+.address-card:nth-child(4n + 3) h3::before {
+  background: var(--warning);
+}
+
+.address-card:nth-child(4n + 4) h3::before {
+  background: var(--pink);
 }
 
 .address-card p {
@@ -374,10 +552,10 @@ main {
 
 .year-badge {
   display: inline-block;
-  padding: 0.2rem 0.55rem;
+  padding: 0.25rem 0.65rem;
   border-radius: 999px;
-  background: var(--accent);
-  color: var(--text);
+  background: var(--badge-bg);
+  color: var(--badge-text);
   font-size: 0.78rem;
   font-weight: 700;
 }
@@ -408,7 +586,7 @@ main {
   margin-bottom: 1.25rem;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 0.9rem;
+  border-radius: 1rem;
   box-shadow: var(--shadow);
 }
 
@@ -561,7 +739,7 @@ main {
   align-items: center;
   justify-content: center;
   border: 1px solid var(--border);
-  border-radius: 0.65rem;
+  border-radius: 999px;
   padding: 0.65rem 1rem;
   background: var(--surface);
   color: var(--text);
@@ -675,14 +853,19 @@ main {
 }
 
 @media (max-width: 800px) {
-  .app-header,
+  .app-header {
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+
   .section-heading {
     align-items: flex-start;
     flex-direction: column;
   }
 
   .header-controls {
-    justify-content: flex-start;
+    margin-left: auto;
+    justify-content: flex-end;
   }
 
   .filters,
@@ -703,9 +886,30 @@ main {
     padding-right: 1rem;
   }
 
+  .app-header {
+    padding-top: 1.25rem;
+  }
+
+  .brand h1 {
+    font-size: 1.65rem;
+  }
+
+  .header-controls {
+    max-width: 48%;
+  }
+
+  .user-label {
+    text-align: right;
+  }
+
   .tabs {
+    gap: 0.5rem;
     padding-left: 1rem;
     padding-right: 1rem;
+  }
+
+  .tab-list {
+    padding: 0.25rem;
   }
 
   .tab {
@@ -714,8 +918,8 @@ main {
   }
 
   .settings-tab {
-    width: 2.6rem;
-    height: 2.6rem;
+    width: 3rem;
+    min-height: 2.9rem;
     padding: 0;
     font-size: 1.2rem;
   }
@@ -748,5 +952,9 @@ main {
   *::after {
     animation: none !important;
     transition: none !important;
+  }
+
+  .snowfall {
+    display: none !important;
   }
 }
