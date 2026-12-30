@@ -227,9 +227,14 @@ function filteredAddresses() {
   });
 }
 
-function actionButton(label, className, handler) {
-  const button = makeElement("button", className, label);
+function actionButton(label, icon, className, handler) {
+  const button = makeElement("button", `address-action ${className}`);
   button.type = "button";
+  button.title = label;
+  button.setAttribute("aria-label", label);
+  const glyph = makeElement("span", "action-icon", icon);
+  glyph.setAttribute("aria-hidden", "true");
+  button.append(glyph);
   button.addEventListener("click", handler);
   return button;
 }
@@ -242,9 +247,17 @@ function renderAddresses() {
   byId("address-empty").hidden = addresses.length !== 0;
   addresses.forEach(address => {
     const card = makeElement("article", "address-card");
-    const heading = makeElement("div");
     const title = makeElement("div", "address-title");
     title.append(makeElement("h3", "", fullName(address)));
+    card.append(title);
+    const details = makeElement("div", "address-details");
+    const lines = addressLines(address);
+    if (lines.length) {
+      lines.forEach(line => details.append(makeElement("p", "address-line", line)));
+    } else {
+      details.append(makeElement("p", "address-line", "Geen adresgegevens ingevuld"));
+    }
+    card.append(details);
     const years = [...(address.christmasYears || [])].sort((a, b) => b - a);
     if (years.length) {
       const badges = makeElement("div", "year-badges");
@@ -255,19 +268,13 @@ function renderAddresses() {
         badge.setAttribute("aria-label", badge.title);
         badges.append(badge);
       });
-      title.append(badges);
+      card.append(badges);
     }
-    heading.append(title);
-    const lines = addressLines(address);
-    if (lines.length) {
-      lines.forEach(line => heading.append(makeElement("p", "address-line", line)));
-    } else {
-      heading.append(makeElement("p", "address-line", "Geen adresgegevens ingevuld"));
-    }
-    card.append(heading);
     const actions = makeElement("div", "address-actions");
-    actions.append(actionButton("Bewerk", "secondary small", () => openAddressDialog(address.id)));
-    actions.append(actionButton("Kopieer", "secondary small", async () => {
+    actions.setAttribute("role", "group");
+    actions.setAttribute("aria-label", `Acties voor ${fullName(address)}`);
+    actions.append(actionButton("Bewerk", "✎", "edit-action", () => openAddressDialog(address.id)));
+    actions.append(actionButton("Kopieer", "⧉", "copy-action", async () => {
       try {
         await copyText(addressToText(address));
         showToast("Adres gekopieerd.");
@@ -275,7 +282,7 @@ function renderAddresses() {
         showToast(error.message, true);
       }
     }));
-    actions.append(actionButton("Verwijder", "danger small", () => removeAddress(address)));
+    actions.append(actionButton("Verwijder", "×", "delete-action", () => removeAddress(address)));
     card.append(actions);
     list.append(card);
   });
@@ -329,17 +336,13 @@ async function toggleYear(addressId, year, present) {
 
 function renderActivities() {
   const activities = state.activities.slice(0, 3);
-  const preview = byId("activity-preview");
   const list = byId("activity-list");
-  preview.replaceChildren();
   list.replaceChildren();
   if (!activities.length) {
-    preview.textContent = "geen updates";
     list.append(makeElement("p", "empty-state", "geen updates"));
     return;
   }
   activities.forEach(activity => {
-    preview.append(makeElement("span", "activity-preview-item", activity.summary));
     const item = makeElement("article", "activity-item");
     item.append(makeElement("p", "", activity.summary));
     item.append(makeElement("p", "activity-meta", `${activity.actor} · ${formatDate(activity.createdAt)}`));
@@ -506,7 +509,7 @@ function applyTheme(theme) {
   byId("theme-select").value = theme;
   storageSet("adressen-theme", theme);
   syncSnowfall(theme);
-  const colors = { licht: "#f4f7fa", donker: "#0b0f17", ocean: "#21617e", warm: "#8a4f2d", kerst: "#071d38" };
+  const colors = { licht: "#f5f5f5", donker: "#0a0a0a", ocean: "#21617e", warm: "#8a4f2d", kerst: "#071d38" };
   document.querySelector('meta[name="theme-color"]').setAttribute("content", colors[theme] || colors.licht);
 }
 
@@ -535,11 +538,6 @@ function bindEvents() {
     byId(id).addEventListener("change", renderAddresses);
   });
   byId("card-year").addEventListener("change", renderCards);
-  byId("activity-panel").addEventListener("toggle", event => {
-    if (event.target.open) {
-      loadActivities().catch(error => showToast(error.message, true));
-    }
-  });
   byId("refresh-activity").addEventListener("click", () => {
     loadActivities().catch(error => showToast(error.message, true));
   });

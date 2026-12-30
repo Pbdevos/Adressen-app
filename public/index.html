@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f4f7fa">
+  <meta name="theme-color" content="#f5f5f5">
   <meta name="description" content="Een privé adresboek voor familie en vrienden, met kerstkaarten en activiteiten.">
   <title>Adressen</title>
   <link rel="manifest" href="/manifest.webmanifest">
@@ -40,22 +40,16 @@
 
   <main>
     <section id="view-addresses" class="view">
-      <details id="activity-panel" class="activity-panel">
-        <summary>
-          <span class="activity-summary-heading">Laatste activiteit <span class="activity-chevron" aria-hidden="true">▾</span></span>
-          <span id="activity-preview" class="activity-preview">geen updates</span>
-        </summary>
-        <div class="activity-details">
-          <div id="activity-list" class="activity-list"></div>
+      <section id="activity-panel" class="activity-panel" aria-labelledby="activity-heading">
+        <div class="activity-heading">
+          <h2 id="activity-heading">Laatste activiteit</h2>
           <button type="button" id="refresh-activity" class="secondary small">Vernieuw</button>
         </div>
-      </details>
+        <div id="activity-list" class="activity-list"></div>
+      </section>
 
-      <div class="section-heading">
-        <div>
-          <h2>Adresboek</h2>
-          <p id="address-count" class="muted"></p>
-        </div>
+      <div class="section-heading address-heading">
+        <p id="address-count" class="muted"></p>
         <button type="button" id="add-address" class="primary">+ Nieuw adres</button>
       </div>
       <div class="filters" aria-label="Filters">
@@ -76,7 +70,7 @@
           </select>
         </label>
       </div>
-      <div id="address-list" class="address-grid"></div>
+      <div id="address-list" class="address-list"></div>
       <div id="address-empty" class="empty-state" hidden>
         <h3>Geen adressen gevonden</h3>
         <p>Voeg een adres toe of wijzig de filters.</p>
@@ -118,7 +112,7 @@
 
       <section class="panel settings-panel">
         <h3>Thema</h3>
-        <p class="muted">Licht en Donker volgen de finHub-stijl. Kerst voegt daar een blauwe sterrenhemel en vallende sneeuw aan toe.</p>
+        <p class="muted">Licht en Donker gebruiken neutrale grijstinten. Kerst voegt een blauwe sterrenhemel en vallende sneeuw toe.</p>
         <label class="field theme-control">
           <span>Kleurthema</span>
           <select id="theme-select" aria-label="Kleurthema">
