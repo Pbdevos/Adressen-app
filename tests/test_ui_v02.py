@@ -43,7 +43,7 @@ class UiV02Tests(unittest.TestCase):
         self.assertNotIn("Laatste activiteit", nav)
         self.assertNotIn("Import / export", nav)
 
-    def test_mobile_tabs_use_a_full_width_non_scrolling_flex_layout(self):
+    def test_mobile_tabs_are_compact_full_width_and_non_scrolling(self):
         rule = self.css_rule(".tabs")
         self.assertIn("display: flex", rule)
         self.assertIn("width: 100%", rule)
@@ -54,9 +54,20 @@ class UiV02Tests(unittest.TestCase):
         list_rule = self.css_rule(".tab-list")
         self.assertIn("display: grid", list_rule)
         self.assertIn("grid-template-columns: repeat(2, minmax(0, 1fr))", list_rule)
+        self.assertIn("padding: 0.2rem", list_rule)
+        self.assertIn("padding: 0.35rem 0.75rem", self.css_rule(".tab"))
         settings_rule = self.css_rule(".settings-tab")
-        self.assertIn("width: 3.25rem", settings_rule)
-        self.assertIn("min-height: 3rem", settings_rule)
+        self.assertIn("width: 2.75rem", settings_rule)
+        self.assertIn("min-height: 2.5rem", settings_rule)
+
+    def test_desktop_tabs_use_about_half_the_available_width(self):
+        desktop = self.css.split("@media (min-width: 801px)", 1)[1].split("@media (max-width: 800px)", 1)[0]
+        tabs = re.search(r"\.tabs\s*\{([^}]*)\}", desktop).group(1)
+        self.assertIn("width: 50%", tabs)
+        self.assertIn("max-width: 42rem", tabs)
+        self.assertIn("margin: 0 auto", tabs)
+        self.assertIn("padding-right: 0", tabs)
+        self.assertIn("padding-left: 0", tabs)
 
     def test_activity_is_collapsible_and_counts_remaining_items(self):
         addresses = self.html.split('id="view-addresses"', 1)[1].split('id="view-cards"', 1)[0]
@@ -254,6 +265,41 @@ class UiV02Tests(unittest.TestCase):
         render_cards = self.js.split("function renderCards()", 1)[1].split("async function toggleYear", 1)[0]
         self.assertIn('const category = byId("card-category-filter").value', render_cards)
         self.assertIn("return category === \"all\" || addressCategory === category", render_cards)
+
+    def test_address_toolbar_shows_the_total_and_add_action(self):
+        addresses = self.html.split('id="view-addresses"', 1)[1].split('id="view-cards"', 1)[0]
+        toolbar = re.search(r'<div class="address-heading">.*?</div>', addresses, re.DOTALL).group(0)
+        self.assertIn('id="address-count"', toolbar)
+        self.assertIn('aria-live="polite"', toolbar)
+        self.assertIn('id="add-address"', toolbar)
+        self.assertIn("+ Adres toevoegen", toolbar)
+        self.assertLess(toolbar.index('id="address-count"'), toolbar.index('id="add-address"'))
+        rule = self.css_rule(".address-heading")
+        self.assertIn("display: flex", rule)
+        self.assertIn("justify-content: space-between", rule)
+        self.assertIn("background: var(--surface)", rule)
+        self.assertIn("border: 1px solid var(--border)", rule)
+        render = self.js.split("function renderAddresses()", 1)[1].split("function renderCards()", 1)[0]
+        self.assertIn("const total = state.addresses.length", render)
+        self.assertIn('${total === 1 ? "adres" : "adressen"} totaal', render)
+        self.assertIn("${totalLabel} · ${addresses.length} getoond", render)
+
+    def test_desktop_addresses_use_fixed_aligned_columns(self):
+        desktop = self.css.split("@media (min-width: 801px)", 1)[1].split("@media (max-width: 800px)", 1)[0]
+        card = re.search(r"\.address-card\s*\{([^}]*)\}", desktop).group(1)
+        self.assertIn("display: grid", card)
+        self.assertIn(
+            "grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) 7rem 7.25rem",
+            card,
+        )
+        for selector, column in (
+            (".address-title", 1),
+            (".address-details", 2),
+            (".year-badges", 3),
+            (".address-actions", 4),
+        ):
+            rule = re.search(re.escape(selector) + r"\s*\{([^}]*)\}", desktop).group(1)
+            self.assertIn(f"grid-column: {column}", rule)
 
     def test_addresses_use_one_compact_list_and_minimal_icon_actions(self):
         self.assertIn('id="address-list" class="address-list"', self.html)

@@ -277,7 +277,11 @@ function actionButton(label, icon, className, handler) {
 
 function renderAddresses() {
   const addresses = filteredAddresses();
-  byId("address-count").textContent = `${addresses.length} van ${state.addresses.length} adressen`;
+  const total = state.addresses.length;
+  const totalLabel = `${total} ${total === 1 ? "adres" : "adressen"} totaal`;
+  byId("address-count").textContent = addresses.length === total
+    ? totalLabel
+    : `${totalLabel} · ${addresses.length} getoond`;
   const list = byId("address-list");
   list.replaceChildren();
   byId("address-empty").hidden = addresses.length !== 0;
