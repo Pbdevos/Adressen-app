@@ -15,7 +15,7 @@ Een eenvoudige, Nederlandstalige PWA voor twee gebruikers om adressen van famili
 - Kopiëren van één adres of alle adressen als tekst.
 - Import van JSON, CSV, TSV en gelabelde tekst; export als JSON, CSV en tekst.
 - Installeerbare PWA met een offline shell. Adresgegevens zelf zijn alleen online beschikbaar omdat ze centraal op de NAS staan.
-- Versie **v1.0.1** onderin de app.
+- Versie **v1.0.2** onderin de app.
 
 De thema's gebruiken CSS-variabelen en zijn daarom eenvoudig aan te passen. De sneeuwanimatie wordt uitgeschakeld wanneer de gebruiker verminderde beweging heeft ingesteld.
 
