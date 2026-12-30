@@ -110,8 +110,8 @@ class UiV02Tests(unittest.TestCase):
         self.assertIn("<h1>Adressen</h1>", header)
         self.assertIn("🦊", header)
         self.assertIn("Familie de Vos", header)
-        self.assertIn('<footer class="app-footer">Versie v0.4</footer>', self.html)
-        self.assertIn('CACHE_NAME = "adressen-shell-v0.4"', self.sw)
+        self.assertIn('<footer class="app-footer">Versie v1.0</footer>', self.html)
+        self.assertIn('CACHE_NAME = "adressen-shell-v1.0"', self.sw)
 
     def test_light_theme_is_neutral_with_a_black_active_tab(self):
         self.assertIn('<html lang="nl" data-theme="licht">', self.html)
