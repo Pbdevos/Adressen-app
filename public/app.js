@@ -631,7 +631,7 @@ function applyTheme(theme) {
   byId("theme-select").value = theme;
   storageSet("adressen-theme", theme);
   syncSnowfall(theme);
-  const colors = { licht: "#f5f5f5", donker: "#0a0a0a", ocean: "#21617e", warm: "#8a4f2d", kerst: "#071d38" };
+  const colors = { licht: "#f5f5f5", donker: "#090e17", ocean: "#eef5fa", warm: "#faf5ee", kerst: "#071d38" };
   document.querySelector('meta[name="theme-color"]').setAttribute("content", colors[theme] || colors.licht);
 }
 

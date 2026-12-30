@@ -1,14 +1,14 @@
-const CACHE_NAME = "adressen-shell-v1.3.1";
+const CACHE_NAME = "adressen-shell-v1.3.2";
 const SHELL = [
   "/",
   "/index.html",
-  "/styles.css?v=1.3.1",
-  "/app.js?v=1.3.1",
+  "/styles.css?v=1.3.2",
+  "/app.js?v=1.3.2",
   "/manifest.webmanifest",
-  "/icon-192.png?v=1.3.1",
-  "/icon-512.png?v=1.3.1",
-  "/icon-maskable-192.png?v=1.3.1",
-  "/icon-maskable-512.png?v=1.3.1"
+  "/icon-192.png?v=1.3.2",
+  "/icon-512.png?v=1.3.2",
+  "/icon-maskable-192.png?v=1.3.2",
+  "/icon-maskable-512.png?v=1.3.2"
 ];
 
 self.addEventListener("install", event => {
