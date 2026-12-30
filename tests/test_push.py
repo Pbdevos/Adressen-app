@@ -18,6 +18,7 @@ from pywebpush import WebPushException, webpush
 from server.app import Config, create_server
 from server.db import Database
 from server.push import PushService, normalize_push_subscription
+from server.validation import normalize_address
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -98,7 +99,8 @@ class PushServiceTests(unittest.TestCase):
         disabled = self.database.save_push_subscription(data, "local", "Sam", False)
         self.assertFalse(disabled["debugEnabled"])
         self.assertEqual(
-            self.service.status(disabled), {"debugEnabled": False, "nextTestAt": None}
+            self.service.status(disabled),
+            {"subscribed": True, "debugEnabled": False, "nextTestAt": None},
         )
         now = datetime(2026, 1, 15, 12, 0, tzinfo=timezone.utc)
         self.assertEqual(self.service.send_due(now)["attempted"], 0)
@@ -162,6 +164,136 @@ class PushServiceTests(unittest.TestCase):
         self.assertIn("push.example.com", result)
 
 
+class PushEventTests(unittest.TestCase):
+    def setUp(self):
+        self.tempdir = tempfile.TemporaryDirectory()
+        self.database = Database(Path(self.tempdir.name) / "events.db")
+        self.config = Config(vapid_subject="mailto:test@example.com")
+        self.calls = []
+        self.service = PushService(self.config, self.database, sender=self.record)
+        self.save_subscription("https://push.example.com/sam", "sam", False)
+        self.save_subscription("https://push.example.com/alex", "alex", True)
+
+    def tearDown(self):
+        self.tempdir.cleanup()
+
+    def record(self, **kwargs):
+        self.calls.append(kwargs)
+        return {"status": "ok"}
+
+    def save_subscription(self, endpoint, owner, debug):
+        data = normalize_push_subscription(browser_subscription(endpoint), "Europe/Amsterdam")
+        return self.database.save_push_subscription(data, owner, owner.title(), debug)
+
+    def address(self, first_name="Jan", last_name="Jansen", years=None):
+        return normalize_address({
+            "firstName": first_name,
+            "lastName": last_name,
+            "city": "Amsterdam",
+            "christmasYears": years or [],
+        })
+
+    def clear_events(self):
+        with self.database.connection() as connection:
+            connection.execute("DELETE FROM push_events")
+
+    def payloads(self):
+        return [json.loads(call["data"]) for call in self.calls]
+
+    def test_address_changes_are_sent_to_every_subscription(self):
+        data = self.address()
+        created = self.database.create_address(data, "Sam")
+        data["city"] = "Utrecht"
+        self.database.update_address(created["id"], data, "Alex")
+        self.database.delete_address(created["id"], "Sam")
+        result = self.service.send_event_notifications(
+            datetime.now(timezone.utc) + timedelta(seconds=1)
+        )
+        self.assertEqual(result, {"events": 3, "attempted": 6, "sent": 6})
+        self.assertEqual(
+            [payload["title"] for payload in self.payloads()],
+            ["Adres toegevoegd"] * 2 + ["Adres gewijzigd"] * 2 + ["Adres verwijderd"] * 2,
+        )
+        for index in (0, 2, 4):
+            endpoints = {
+                self.calls[index]["subscription_info"]["endpoint"],
+                self.calls[index + 1]["subscription_info"]["endpoint"],
+            }
+            self.assertEqual(endpoints, {
+                "https://push.example.com/sam",
+                "https://push.example.com/alex",
+            })
+        self.assertIn("Jan Jansen", self.payloads()[0]["body"])
+        self.assertIn("Sam", self.payloads()[0]["body"])
+        self.assertIn("Alex", self.payloads()[2]["body"])
+        self.assertEqual(self.database.list_push_events("address"), [])
+
+    def test_import_sends_one_summary_and_queues_new_card_years(self):
+        entries = [
+            self.address("Jan", "Jansen", [2026]),
+            self.address("Alex", "Bakker"),
+        ]
+        result = self.database.import_addresses(entries, "Sam")
+        self.assertEqual(result, {"received": 2, "created": 2, "updated": 0})
+        events = self.database.list_push_events("address")
+        self.assertEqual(len(events), 1)
+        self.assertEqual(events[0]["action"], "imported")
+        self.assertEqual(len(self.database.list_push_events("christmas_card")), 1)
+        delivery = self.service.send_event_notifications(
+            datetime.now(timezone.utc) + timedelta(seconds=1)
+        )
+        self.assertEqual(delivery, {"events": 1, "attempted": 2, "sent": 2})
+        self.assertEqual(len(self.calls), 2)
+        self.assertEqual(self.payloads()[0]["title"], "Adressen geïmporteerd")
+        self.assertIn("2 adressen geïmporteerd (2 nieuw, 0 bijgewerkt)", self.payloads()[0]["body"])
+        self.assertEqual(len(self.database.list_push_events("christmas_card")), 1)
+
+    def test_card_marks_are_batched_after_one_hour_with_unique_address_count(self):
+        first = self.database.create_address(self.address("Jan", "Jansen"), "Sam")
+        second = self.database.create_address(self.address("Alex", "Bakker"), "Sam")
+        self.clear_events()
+        self.database.set_christmas_year(first["id"], 2026, True, "Sam")
+        self.database.set_christmas_year(first["id"], 2026, True, "Sam")
+        self.database.set_christmas_year(second["id"], 2026, True, "Alex")
+        self.assertEqual(len(self.database.list_push_events("christmas_card")), 2)
+        with self.database.connection() as connection:
+            connection.execute(
+                """
+                UPDATE push_events SET created_at = CASE address_id
+                    WHEN ? THEN '2026-01-15T12:00:00Z'
+                    ELSE '2026-01-15T12:30:00Z'
+                END
+                WHERE event_type = 'christmas_card'
+                """,
+                (first["id"],),
+            )
+        before = self.service.send_event_notifications(
+            datetime(2026, 1, 15, 12, 59, tzinfo=timezone.utc)
+        )
+        self.assertEqual(before, {"events": 0, "attempted": 0, "sent": 0})
+        self.assertEqual(self.calls, [])
+        due = self.service.send_event_notifications(
+            datetime(2026, 1, 15, 13, 0, tzinfo=timezone.utc)
+        )
+        self.assertEqual(due, {"events": 1, "attempted": 2, "sent": 2})
+        self.assertEqual(len(self.calls), 2)
+        for payload in self.payloads():
+            self.assertEqual(payload["title"], "Kerstkaarten verstuurd")
+            self.assertIn("Bij 2 adressen zijn kerstkaarten", payload["body"])
+        self.assertEqual(self.database.list_push_events("christmas_card"), [])
+
+    def test_unmark_and_delete_cancel_pending_card_events(self):
+        address = self.database.create_address(self.address(), "Sam")
+        self.clear_events()
+        self.database.set_christmas_year(address["id"], 2026, True, "Sam")
+        self.assertEqual(len(self.database.list_push_events("christmas_card")), 1)
+        self.database.set_christmas_year(address["id"], 2026, False, "Sam")
+        self.assertEqual(self.database.list_push_events("christmas_card"), [])
+        self.database.set_christmas_year(address["id"], 2026, True, "Sam")
+        self.database.delete_address(address["id"], "Sam")
+        self.assertEqual(self.database.list_push_events("christmas_card"), [])
+
+
 class PushApiTests(unittest.TestCase):
     def setUp(self):
         self.tempdir = tempfile.TemporaryDirectory()
@@ -201,6 +333,7 @@ class PushApiTests(unittest.TestCase):
         status, config = self.request("GET", "/api/push/config")
         self.assertEqual(status, 200)
         self.assertTrue(config["publicKey"])
+        self.assertFalse(config["subscribed"])
         self.assertFalse(config["debugEnabled"])
         self.assertNotIn("privateKey", config)
         subscription = browser_subscription()
@@ -217,19 +350,23 @@ class PushApiTests(unittest.TestCase):
             "timeZone": "Europe/Amsterdam",
         })
         self.assertEqual(status, 200)
+        self.assertTrue(saved["subscribed"])
         self.assertTrue(saved["debugEnabled"])
         self.assertIsNotNone(saved["nextTestAt"])
         query = urlencode({"endpoint": subscription["endpoint"]})
         status, current = self.request("GET", f"/api/push/config?{query}")
         self.assertEqual(status, 200)
+        self.assertTrue(current["subscribed"])
         self.assertTrue(current["debugEnabled"])
         status, deleted = self.request("DELETE", "/api/push/subscription", {
             "endpoint": subscription["endpoint"],
         })
         self.assertEqual(status, 200)
+        self.assertFalse(deleted["subscribed"])
         self.assertFalse(deleted["debugEnabled"])
         status, current = self.request("GET", f"/api/push/config?{query}")
         self.assertEqual(status, 200)
+        self.assertFalse(current["subscribed"])
         self.assertFalse(current["debugEnabled"])
 
 
@@ -240,14 +377,19 @@ class PushUiTests(unittest.TestCase):
         cls.js = (ROOT / "public" / "app.js").read_text(encoding="utf-8")
         cls.sw = (ROOT / "public" / "sw.js").read_text(encoding="utf-8")
 
-    def test_settings_contain_debug_push_option_and_explanation(self):
+    def test_settings_contain_general_and_debug_push_options(self):
         settings = self.html.split('id="view-settings"', 1)[1].split("</main>", 1)[0]
-        self.assertIn('id="debug-heading"', settings)
-        self.assertIn('id="push-debug" type="checkbox"', settings)
+        self.assertIn('id="push-heading"', settings)
+        self.assertIn('id="push-enabled" type="checkbox"', settings)
+        self.assertIn('id="push-debug" type="checkbox" disabled', settings)
+        self.assertIn('id="push-status"', settings)
         self.assertIn('id="push-debug-status"', settings)
+        self.assertIn("toegevoegd, gewijzigd of verwijderd", settings)
+        self.assertIn("een uur na de eerste markering", settings)
+        self.assertIn("aantal adressen", settings)
         self.assertIn("elke 5 minuten", settings)
-        self.assertIn("ook als de app gesloten is", settings)
-        self.assertLess(settings.index('id="theme-select"'), settings.index('id="push-debug"'))
+        self.assertLess(settings.index('id="theme-select"'), settings.index('id="push-enabled"'))
+        self.assertLess(settings.index('id="push-enabled"'), settings.index('id="push-debug"'))
         self.assertLess(settings.index('id="push-debug"'), settings.index('class="transfer-grid"'))
 
     def test_browser_requests_permission_and_manages_server_subscription(self):
@@ -258,8 +400,10 @@ class PushUiTests(unittest.TestCase):
         self.assertIn('method: "PUT"', self.js)
         self.assertIn('method: "DELETE"', self.js)
         self.assertIn('timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"', self.js)
+        self.assertIn('byId("push-enabled").addEventListener("change", setPushEnabled)', self.js)
         self.assertIn('byId("push-debug").addEventListener("change", setPushDebug)', self.js)
-        self.assertIn("await loadPushDebug();", self.js)
+        self.assertIn("await loadPushSettings();", self.js)
+        self.assertIn("body: pushSubscriptionBody(subscription, enabled)", self.js)
 
     def test_service_worker_displays_push_and_opens_app_on_click(self):
         self.assertIn('self.addEventListener("push", event => {', self.sw)

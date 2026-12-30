@@ -1,6 +1,6 @@
 # Adressen-app
 
-Een eenvoudige, Nederlandstalige PWA voor twee gebruikers om adressen van familie en vrienden gedeeld bij te houden. De applicatie gebruikt Python en SQLite, zonder JavaScript-buildstap. Alleen de optionele debug-pushberichten gebruiken de pushdienst van de browser. De database kan op een TrueNAS SCALE-dataset staan en de app is bedoeld om privé via Tailscale Serve te gebruiken.
+Een eenvoudige, Nederlandstalige PWA voor twee gebruikers om adressen van familie en vrienden gedeeld bij te houden. De applicatie gebruikt Python en SQLite, zonder JavaScript-buildstap. De optionele pushmeldingen gebruiken de pushdienst van de browser. De database kan op een TrueNAS SCALE-dataset staan en de app is bedoeld om privé via Tailscale Serve te gebruiken.
 
 ## Functionaliteit
 
@@ -15,8 +15,10 @@ Een eenvoudige, Nederlandstalige PWA voor twee gebruikers om adressen van famili
 - Kopiëren van één adres of alle adressen als tekst.
 - Import van JSON, CSV, TSV en gelabelde tekst; export als Excel (.xlsx) en tekst.
 - Installeerbare fullscreen-PWA met een offline shell. Adresgegevens zelf zijn alleen online beschikbaar omdat ze centraal op de NAS staan.
-- Optionele debug-Web Push met direct een test en daarna elke vijf minuten een bericht met de lokale tijd, ook als de app gesloten is.
-- Versie **v1.4.0** onderin de app.
+- Optionele Web Push voor adreswijzigingen naar alle geregistreerde apparaten, met één samenvattende importmelding.
+- Kerstkaartmarkeringen worden een uur na de eerste openstaande markering gebundeld in één bericht met het aantal unieke adressen.
+- Aparte debug-Web Push met direct een test en daarna elke vijf minuten een bericht met de lokale tijd, ook als de app gesloten is.
+- Versie **v1.5.0** onderin de app.
 
 De thema's gebruiken CSS-variabelen en zijn daarom eenvoudig aan te passen. De sneeuwanimatie wordt uitgeschakeld wanneer de gebruiker verminderde beweging heeft ingesteld.
 
@@ -69,11 +71,15 @@ Zie [Adressen-app als TrueNAS custom app](docs/truenas-custom-app.md) voor insta
 
 De [oorspronkelijke Compose- en Tailscale-handleiding](docs/truenas-tailscale.md) blijft beschikbaar als terugvaloptie.
 
-## Debug pushberichten
+## Pushmeldingen
 
-Schakel **Instellingen → Debug → Test pushberichten** in en geef de browser toestemming voor meldingen. De eerste test volgt direct; daarna verstuurt de server elke vijf minuten een bericht met de tijd in de tijdzone van het apparaat. Dit werkt ook als de app gesloten is. Schakel de optie uit om het abonnement op de server te verwijderen en de berichten te stoppen.
+Schakel **Instellingen → Pushmeldingen → Meldingen bij wijzigingen** in en geef de browser toestemming voor meldingen. Adres toevoegen, wijzigen en verwijderen levert via de pushplanner een bericht op voor alle geregistreerde apparaten, doorgaans binnen 15 seconden. Een import geeft één samenvattende melding in plaats van een bericht per adres.
 
-De optie geldt per browser en apparaat, dus herhaal het inschakelen op beide telefoons. Web Push vereist HTTPS via Tailscale Serve en een browser met pushondersteuning. Op iOS moet de PWA eerst aan het beginscherm zijn toegevoegd.
+Nieuwe kerstkaartmarkeringen worden verzameld. Een uur na de eerste openstaande markering volgt één bericht met het aantal unieke adressen; er komt dus geen melding per vinkje. Markeringen die vóór verzending weer worden verwijderd, tellen niet mee. Het verwijderen van een adres annuleert ook zijn openstaande kaartmarkering.
+
+Onder **Debug: test pushberichten** volgt optioneel direct een test en daarna elke vijf minuten een bericht met de tijd in de tijdzone van het apparaat. Debug uitschakelen laat het algemene abonnement intact; algemene pushmeldingen uitschakelen verwijdert het abonnement op de server en stopt alle berichten voor dat apparaat.
+
+De opties gelden per browser en apparaat, dus herhaal het inschakelen op beide telefoons. Web Push vereist HTTPS via Tailscale Serve en een browser met pushondersteuning. Op iOS moet de PWA eerst aan het beginscherm zijn toegevoegd.
 
 De VAPID-sleutels worden automatisch gegenereerd en in de SQLite-database bewaard. Neem de volledige `/data`-map daarom op in de back-up. Met `VAPID_SUBJECT` stel je een contactadres zoals `mailto:sam@example.com` in voor de pushdiensten.
 
@@ -106,7 +112,7 @@ docker build --tag adressen-app:ci .
 - `server/app.py`: HTTP-API, statische PWA en authenticatie.
 - `server/db.py`: SQLite-opslag en activiteitenlog.
 - `server/formats.py`: import- en exportformaten.
-- `server/push.py`: Web Push-abonnementen, VAPID-sleutels en de debugplanner.
+- `server/push.py`: Web Push-abonnementen, VAPID-sleutels, outbox en debug- en kerstkaartplanning.
 - `public/`: PWA, thema's en gebruikersinterface.
 - `compose.yaml`: eerdere Compose-deployment met hostnetwerk en een `/data`-volume, ook bruikbaar voor rollback.
 - `truenas/compose.yaml`: custom-appdeployment voor TrueNAS Apps met dezelfde datamap en Tailscale-beveiliging.
