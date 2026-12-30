@@ -69,9 +69,9 @@ De [oorspronkelijke Compose- en Tailscale-handleiding](docs/truenas-tailscale.md
 
 ## Updates op TrueNAS
 
-Voor de custom app publiceer je handmatig een nieuwe Docker-image via **Actions → Publish Docker image** en werk je daarna de app in TrueNAS bij. Zie de [custom-apphandleiding](docs/truenas-custom-app.md).
+Na een applicatie-wijziging op `main` test en publiceert GitHub automatisch een nieuwe Docker-image. Het script `scripts/update-truenas-app.sh` controleert de NAS elke vijf minuten via de lokale TrueNAS API. Alleen bij een nieuwe image maakt het een back-up, redeployt het de custom app en controleert het de health. Zie de [custom-apphandleiding](docs/truenas-custom-app.md) voor de eenmalige installatie van deze updateketen.
 
-De eerdere Compose-installatie kan nog [Automatische updates op TrueNAS](docs/auto-updates.md) gebruiken met een updatescript, vijfminuten-cronjob, back-ups, health checks en rollback. Gebruik dat script niet naast de custom app.
+De eerdere Compose-installatie kan nog [Automatische updates op TrueNAS](docs/auto-updates.md) gebruiken. Gebruik dat oude script niet naast de custom app.
 
 ## Import vanuit een agent
 
@@ -82,6 +82,7 @@ Er is in deze sessie geen directe TrueNAS-koppeling. Daarom kan een chatbericht 
 ```bash
 PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -v
 bash -n scripts/update-adressen.sh
+bash -n scripts/update-truenas-app.sh
 node --check public/app.js
 node --check public/sw.js
 docker compose -f compose.yaml config --quiet
@@ -97,5 +98,6 @@ docker build --tag adressen-app:ci .
 - `public/`: PWA, thema's en gebruikersinterface.
 - `compose.yaml`: eerdere Compose-deployment met hostnetwerk en een `/data`-volume, ook bruikbaar voor rollback.
 - `truenas/compose.yaml`: custom-appdeployment voor TrueNAS Apps met dezelfde datamap en Tailscale-beveiliging.
-- `.github/workflows/publish-docker.yml`: handmatige publicatie van de Docker-image naar GHCR.
+- `.github/workflows/publish-docker.yml`: automatische publicatie na tests vanaf `main` naar GHCR, met een handmatige optie.
+- `scripts/update-truenas-app.sh`: automatische custom-appupdates via de lokale TrueNAS API.
 - `scripts/update-adressen.sh`: gecontroleerde updates voor de eerdere Compose-installatie.
