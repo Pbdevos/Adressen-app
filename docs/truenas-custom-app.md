@@ -18,7 +18,7 @@ Omdat er bewust geen publieke containerpoort is, kan TrueNAS geen normale Portal
 
 ## Vereisten
 
-- TrueNAS SCALE 24.10 of nieuwer met de Docker-gebaseerde Apps-omgeving.
+- TrueNAS SCALE 24.10 of nieuwer voor de custom app; TrueNAS SCALE 25.04 of nieuwer voor automatische updates via `midclt`.
 - De bestaande installatie op `/mnt/FamilyMedia/apps/adressen`.
 - Een werkende Tailscale Serve-route naar `127.0.0.1:8765`.
 - Toegang tot GitHub Actions en een door TrueNAS bereikbare containerregistry.
@@ -27,18 +27,18 @@ De meegeleverde YAML gebruikt `ghcr.io/pbdevos/adressen-app:latest`. Als het GHC
 
 ## 1. Publiceer de Docker-image
 
-Publicatie is een handmatige actie en gebeurt niet automatisch bij elke commit:
+Bij een push naar `main` die de applicatie of Docker-image wijzigt, start **Publish Docker image** automatisch. De workflow voert eerst alle tests uit en publiceert pas bij succes:
 
-1. Zorg dat de gewenste versie op `main` staat.
-2. Open in GitHub **Actions → Publish Docker image → Run workflow** en kies `main`.
-3. Wacht tot de workflow klaar is.
-4. Controleer dat `ghcr.io/pbdevos/adressen-app:latest` door TrueNAS opgehaald kan worden.
+- `ghcr.io/pbdevos/adressen-app:latest` voor de automatische updates;
+- een aparte `sha-<commit>`-tag om een eerdere versie terug te zetten.
+
+Voor een eerste installatie of een incidentele handmatige publicatie kun je nog steeds **Actions → Publish Docker image → Run workflow** kiezen met branch `main`. Publicatie vanaf een andere branch is geblokkeerd.
 
 De image bevat alleen de applicatecode en statische bestanden. Door `.dockerignore` horen `data`, `.env`, tests en documentatie niet in de image; adresgegevens worden dus niet gepubliceerd.
 
 ## 2. Maak een back-up en stop de oude installatie
 
-Zet in **TrueNAS → Data Protection → Periodic Tasks → Cron Jobs** alleen de vijfminuten-taak voor `update-adressen.sh` tijdelijk uit. Laat de dagelijkse back-uptaak actief. Zo kan het oude updatescript de Compose-container niet naast de custom app starten.
+Zet in **TrueNAS → Data Protection → Periodic Tasks → Cron Jobs** de oude vijfminuten-taak voor `update-adressen.sh` uit. Vervang die taak na de migratie door de nieuwe TrueNAS-updatetaak uit stap 5. Laat de dagelijkse back-uptaak actief. Zo kan het oude updatescript de Compose-container niet naast de custom app starten.
 
 Maak vervolgens vanuit de root-shell een consistente SQLite-back-up:
 
@@ -101,18 +101,64 @@ Open daarna de bestaande HTTPS-tailnet-URL en controleer:
 
 Gebruik uitsluitend **Serve**, nooit **Funnel**. Zet geen firewall- of routerpoort open.
 
-## 5. Updates na de migratie
+## 5. Automatische updates instellen
 
-1. Test en merge een wijziging naar `main`.
-2. Start handmatig **Actions → Publish Docker image → Run workflow**.
-3. Werk in TrueNAS de image van de custom app bij via de updateactie van jouw TrueNAS-versie. Als die actie ontbreekt, open **Edit** en sla de configuratie opnieuw op om de container te vervangen.
-4. Controleer de health check en de app via Tailscale.
+De updateketen is:
 
-Houd de vijfminuten-cronjob voor `update-adressen.sh` na de migratie uit. Die hoort alleen bij de oude Compose-installatie. De dagelijkse SQLite-back-up en TrueNAS-snapshots blijven wel nodig.
+```text
+Push naar main
+  → tests op GitHub
+  → nieuwe Docker-image op GHCR
+  → controle op de NAS elke vijf minuten
+  → SQLite-back-up bij een nieuwe image
+  → TrueNAS app.redeploy: stoppen, nieuwste image ophalen en starten
+  → health check
+```
+
+Het NAS-script gebruikt uitsluitend de lokale `midclt`-API. GitHub heeft geen toegang tot je NAS nodig en er is geen self-hosted runner, API-sleutel of inkomende firewallpoort nodig.
+
+### Eenmalig installeren op de NAS
+
+Werk de bronmap bij en installeer het nieuwe script als root:
+
+```bash
+git -C /mnt/FamilyMedia/apps/adressen/src pull --ff-only origin main
+install -m 700 /mnt/FamilyMedia/apps/adressen/src/scripts/update-truenas-app.sh /mnt/FamilyMedia/apps/adressen/config/update-truenas-app.sh
+```
+
+Test het script handmatig:
+
+```bash
+/mnt/FamilyMedia/apps/adressen/config/update-truenas-app.sh
+```
+
+Zonder nieuwe image meldt het `Geen update nodig`. Als er wel een nieuwe image is, maakt de test direct een back-up en voert hij de redeploy uit.
+
+Bewerk daarna in **TrueNAS → Data Protection → Periodic Tasks → Cron Jobs** de uitgeschakelde oude updatettaak:
+
+- **User:** `root`;
+- **Schedule:** `*/5 * * * *`;
+- **Command:**
+
+```bash
+/mnt/FamilyMedia/apps/adressen/config/update-truenas-app.sh >> /mnt/FamilyMedia/apps/adressen/data/truenas-update.log 2>&1
+```
+
+Schakel deze **nieuwe** taak in. Gebruik niet meer het oude `update-adressen.sh`. Controleer de uitvoer met:
+
+```bash
+tail -n 50 /mnt/FamilyMedia/apps/adressen/data/truenas-update.log
+```
+
+De NAS installeert de update tijdens de eerste vijfminutencontrole nadat de GitHub-workflow klaar is. Bij een ongewijzigde image maakt het script geen back-up en herstart het niets. Een mislukte back-up blokkeert de update; een mislukte redeploy of health check wordt als fout gelogd. De dagelijkse SQLite-back-up en TrueNAS-snapshots blijven nodig.
+
+## Terug naar een eerdere image
+
+Zet eerst de automatische TrueNAS-updatetaak uit. Open daarna de custom app via **Edit**, vervang `latest` door de gewenste eerdere `sha-<commit>`-tag en sla de configuratie opnieuw op. Laat de updatetaak uit totdat je weer automatisch naar `latest` wilt bijwerken.
 
 ## Terug naar de oude installatie
 
-Stop eerst de custom app via **TrueNAS → Apps**. Start daarna de oude Compose-installatie met dezelfde datamap:
+Zet eerst de automatische TrueNAS-updatetaak uit en stop daarna de custom app via **TrueNAS → Apps**. Start daarna de oude Compose-installatie met dezelfde datamap:
 
 ```bash
 docker compose \
@@ -130,5 +176,6 @@ Controleer opnieuw de health check en Tailscale-URL. Deze migratie wijzigt zelf 
 - Er is geen `ports:`-sectie en geen publieke ingress.
 - `AUTH_MODE=tailscale` en `ALLOWED_USERS` blijven actief.
 - Tailscale Funnel blijft uit.
-- De oude update-cronjob wordt niet naast de custom app gebruikt.
+- Het oude `update-adressen.sh` wordt niet naast de custom app gebruikt.
+- Het nieuwe updatescript draait als root via de lokale TrueNAS API en heeft geen API-sleutel of inkomende netwerkpoort nodig.
 - Er staan geen echte adressen, e-mailadressen of tokens in Git.
