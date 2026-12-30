@@ -136,7 +136,7 @@ class TrueNASUpdateScriptTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertTrue(self.backup_marker.exists())
         self.assertTrue(self.redeploy_marker.exists())
-        self.assertIn("call -job app.redeploy adressen", self.read_log(self.midclt_log))
+        self.assertIn("call --job app.redeploy adressen", self.read_log(self.midclt_log))
         self.assertIn("api/health", self.read_log(self.curl_log))
         self.assertIn("Update succesvol afgerond", result.stdout)
 

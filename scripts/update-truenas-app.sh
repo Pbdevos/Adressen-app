@@ -142,7 +142,7 @@ if ! python3 "$BACKUP_SCRIPT"; then
 fi
 
 log "Nieuwe image ophalen en $APP_NAME via TrueNAS herstarten"
-if ! midclt call -job app.redeploy "$APP_NAME"; then
+if ! midclt call --job app.redeploy "$APP_NAME"; then
   log "Redeploy mislukt; controleer TrueNAS Apps en de containerlogs"
   exit 1
 fi
