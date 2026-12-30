@@ -19,6 +19,7 @@ class TrueNASUpdateScriptTests(unittest.TestCase):
         self.docker_log = self.root / "docker.log"
         self.backup_marker = self.root / "backup.marker"
         self.redeploy_marker = self.root / "redeploy.marker"
+        self.image_check_count = self.root / "image-check-count"
         self.backup_script = self.root / "daily-backup.py"
         self.backup_script.write_text(
             "import os\n"
@@ -35,7 +36,9 @@ class TrueNASUpdateScriptTests(unittest.TestCase):
             "printf '%s\\n' \"$*\" >> \"$MIDCLT_LOG\"\n"
             "case \"$*\" in\n"
             "  *app.query*) printf '[{\"name\":\"adressen\",\"state\":\"%s\"}]' \"$FAKE_APP_STATE\"; exit \"${FAKE_QUERY_STATUS:-0}\" ;;\n"
-            "  *app.redeploy*) touch \"$REDEPLOY_MARKER\"; exit \"${FAKE_REDEPLOY_STATUS:-0}\" ;;\n"
+            "  *app.redeploy*)\n"
+            "    grep -q '^pull ghcr.io/pbdevos/adressen-app:latest$' \"$DOCKER_LOG\" || exit 91\n"
+            "    touch \"$REDEPLOY_MARKER\"; exit \"${FAKE_REDEPLOY_STATUS:-0}\" ;;\n"
             "esac\n"
             "exit 2\n",
         )
@@ -59,6 +62,7 @@ class TrueNASUpdateScriptTests(unittest.TestCase):
             "#!/bin/sh\n"
             "printf '%s\\n' \"$*\" >> \"$DOCKER_LOG\"\n"
             "case \"$*\" in\n"
+            "  \"pull ghcr.io/pbdevos/adressen-app:latest\") exit \"${FAKE_PULL_STATUS:-0}\" ;;\n"
             "  *\"ps --filter name=adressen\"*)\n"
             "    case \"${FAKE_CONTAINER_COUNT:-1}\" in\n"
             "      0) ;;\n"
@@ -67,7 +71,15 @@ class TrueNASUpdateScriptTests(unittest.TestCase):
             "    esac ;;\n"
             "  *\"inspect --format {{.Image}} container1\"*)\n"
             "    if [ -f \"$REDEPLOY_MARKER\" ] && [ \"${FAKE_IGNORE_REDEPLOY:-0}\" -eq 0 ]; then\n"
-            "      printf '%s\\n' \"$FAKE_REMOTE_IMAGE_ID\"\n"
+            "      count=0\n"
+            "      if [ -f \"$IMAGE_CHECK_COUNT\" ]; then count=$(cat \"$IMAGE_CHECK_COUNT\"); fi\n"
+            "      count=$((count + 1))\n"
+            "      printf '%s' \"$count\" > \"$IMAGE_CHECK_COUNT\"\n"
+            "      if [ \"$count\" -gt \"${FAKE_IMAGE_DELAY:-0}\" ]; then\n"
+            "        printf '%s\\n' \"$FAKE_REMOTE_IMAGE_ID\"\n"
+            "      else\n"
+            "        printf '%s\\n' \"$FAKE_CONTAINER_IMAGE_ID\"\n"
+            "      fi\n"
             "    else\n"
             "      printf '%s\\n' \"$FAKE_CONTAINER_IMAGE_ID\"\n"
             "    fi ;;\n"
@@ -87,6 +99,7 @@ class TrueNASUpdateScriptTests(unittest.TestCase):
             "DOCKER_LOG": str(self.docker_log),
             "BACKUP_MARKER": str(self.backup_marker),
             "REDEPLOY_MARKER": str(self.redeploy_marker),
+            "IMAGE_CHECK_COUNT": str(self.image_check_count),
             "FAKE_APP_STATE": "RUNNING",
             "FAKE_CONTAINER_IMAGE_ID": "sha256:same",
             "FAKE_REMOTE_IMAGE_ID": "sha256:same",
@@ -137,8 +150,31 @@ class TrueNASUpdateScriptTests(unittest.TestCase):
         self.assertTrue(self.backup_marker.exists())
         self.assertTrue(self.redeploy_marker.exists())
         self.assertIn("call --job app.redeploy adressen", self.read_log(self.midclt_log))
+        self.assertIn("pull ghcr.io/pbdevos/adressen-app:latest", self.read_log(self.docker_log))
         self.assertIn("api/health", self.read_log(self.curl_log))
         self.assertIn("Update succesvol afgerond", result.stdout)
+
+    def test_pull_failure_blocks_redeploy(self):
+        result = self.run_script({
+            "FAKE_CONTAINER_IMAGE_ID": "sha256:old",
+            "FAKE_REMOTE_IMAGE_ID": "sha256:new",
+            "FAKE_PULL_STATUS": "1",
+        })
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Image ophalen mislukt", result.stdout)
+        self.assertTrue(self.backup_marker.exists())
+        self.assertNotIn("app.redeploy", self.read_log(self.midclt_log))
+
+    def test_waits_until_new_image_is_running(self):
+        result = self.run_script({
+            "FAKE_CONTAINER_IMAGE_ID": "sha256:old",
+            "FAKE_REMOTE_IMAGE_ID": "sha256:new",
+            "FAKE_IMAGE_DELAY": "2",
+            "ADRESSEN_HEALTH_ATTEMPTS": "3",
+        })
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(self.image_check_count.read_text(encoding="utf-8"), "3")
+        self.assertIn("Wachten tot de nieuwe image draait", result.stdout)
 
     def test_backup_failure_blocks_redeploy(self):
         result = self.run_script({

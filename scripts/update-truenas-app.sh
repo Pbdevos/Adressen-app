@@ -4,6 +4,7 @@ set -Eeuo pipefail
 APP_NAME="${ADRESSEN_APP_NAME:-adressen}"
 IMAGE_REPOSITORY="${ADRESSEN_IMAGE_REPOSITORY:-pbdevos/adressen-app}"
 IMAGE_TAG="${ADRESSEN_IMAGE_TAG:-latest}"
+IMAGE="ghcr.io/${IMAGE_REPOSITORY}:${IMAGE_TAG}"
 BACKUP_SCRIPT="${ADRESSEN_BACKUP_SCRIPT:-/mnt/FamilyMedia/apps/adressen/config/daily-backup.py}"
 HEALTH_URL="${ADRESSEN_HEALTH_URL:-http://127.0.0.1:8765/api/health}"
 HEALTH_ATTEMPTS="${ADRESSEN_HEALTH_ATTEMPTS:-12}"
@@ -31,6 +32,19 @@ wait_for_health() {
   local attempt
   for ((attempt = 1; attempt <= HEALTH_ATTEMPTS; attempt++)); do
     if curl -fsS --max-time 5 "$HEALTH_URL" >/dev/null 2>&1; then
+      return 0
+    fi
+    if [ "$attempt" -lt "$HEALTH_ATTEMPTS" ]; then
+      sleep "$HEALTH_SLEEP"
+    fi
+  done
+  return 1
+}
+
+wait_for_image() {
+  local attempt new_image_id
+  for ((attempt = 1; attempt <= HEALTH_ATTEMPTS; attempt++)); do
+    if new_image_id=$(get_running_image_id) && [ "$new_image_id" = "$remote_image_id" ]; then
       return 0
     fi
     if [ "$attempt" -lt "$HEALTH_ATTEMPTS" ]; then
@@ -141,8 +155,14 @@ if ! python3 "$BACKUP_SCRIPT"; then
   exit 1
 fi
 
-log "Nieuwe image ophalen en $APP_NAME via TrueNAS herstarten"
-if ! midclt call --job app.redeploy "$APP_NAME"; then
+log "Nieuwe image ophalen: $IMAGE"
+if ! docker pull "$IMAGE"; then
+  log "Image ophalen mislukt; redeploy niet gestart"
+  exit 1
+fi
+
+log "$APP_NAME via TrueNAS herstarten"
+if ! midclt call --job app.redeploy "$APP_NAME" >/dev/null; then
   log "Redeploy mislukt; controleer TrueNAS Apps en de containerlogs"
   exit 1
 fi
@@ -153,11 +173,8 @@ if ! wait_for_health; then
   exit 1
 fi
 
-if ! new_image_id=$(get_running_image_id); then
-  log "De image na de redeploy kon niet worden gecontroleerd"
-  exit 1
-fi
-if [ "$new_image_id" != "$remote_image_id" ]; then
+log "Wachten tot de nieuwe image draait"
+if ! wait_for_image; then
   log "De draaiende image komt na de redeploy niet overeen met remote $remote_image_id"
   exit 1
 fi

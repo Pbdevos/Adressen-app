@@ -69,7 +69,7 @@ De [oorspronkelijke Compose- en Tailscale-handleiding](docs/truenas-tailscale.md
 
 ## Updates op TrueNAS
 
-Na een applicatie-wijziging op `main` test en publiceert GitHub automatisch een nieuwe Docker-image. Het script `scripts/update-truenas-app.sh` vergelijkt elke vijf minuten de remote GHCR config-ID met de draaiende container. Alleen bij een verschil maakt het een back-up, redeployt het de custom app en controleert het de health en nieuwe image-ID. Zie de [custom-apphandleiding](docs/truenas-custom-app.md) voor de eenmalige installatie en de vereiste cron-outputinstellingen.
+Na een applicatie-wijziging op `main` test en publiceert GitHub automatisch een nieuwe Docker-image. Het script `scripts/update-truenas-app.sh` vergelijkt elke vijf minuten de remote GHCR config-ID met de draaiende container. Alleen bij een verschil maakt het een back-up, haalt het de image expliciet op, redeployt het de custom app en wacht het op een geslaagde health check en het nieuwe image-ID. Zie de [custom-apphandleiding](docs/truenas-custom-app.md) voor de eenmalige installatie en de vereiste cron-outputinstellingen.
 
 De eerdere Compose-installatie kan nog [Automatische updates op TrueNAS](docs/auto-updates.md) gebruiken. Gebruik dat oude script niet naast de custom app.
 
