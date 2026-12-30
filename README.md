@@ -1,6 +1,6 @@
 # Adressen-app
 
-Een eenvoudige, Nederlandstalige PWA voor twee gebruikers om adressen van familie en vrienden gedeeld bij te houden. De applicatie gebruikt Python en SQLite, zonder JavaScript-buildstap of externe runtime-services. De database kan op een TrueNAS SCALE-dataset staan en de app is bedoeld om privé via Tailscale Serve te gebruiken.
+Een eenvoudige, Nederlandstalige PWA voor twee gebruikers om adressen van familie en vrienden gedeeld bij te houden. De applicatie gebruikt Python en SQLite, zonder JavaScript-buildstap. Alleen de optionele debug-pushberichten gebruiken de pushdienst van de browser. De database kan op een TrueNAS SCALE-dataset staan en de app is bedoeld om privé via Tailscale Serve te gebruiken.
 
 ## Functionaliteit
 
@@ -15,7 +15,8 @@ Een eenvoudige, Nederlandstalige PWA voor twee gebruikers om adressen van famili
 - Kopiëren van één adres of alle adressen als tekst.
 - Import van JSON, CSV, TSV en gelabelde tekst; export als Excel (.xlsx) en tekst.
 - Installeerbare fullscreen-PWA met een offline shell. Adresgegevens zelf zijn alleen online beschikbaar omdat ze centraal op de NAS staan.
-- Versie **v1.2.0** onderin de app.
+- Optionele debug-Web Push met direct een test en daarna elke vijf minuten een bericht met de lokale tijd, ook als de app gesloten is.
+- Versie **v1.4.0** onderin de app.
 
 De thema's gebruiken CSS-variabelen en zijn daarom eenvoudig aan te passen. De sneeuwanimatie wordt uitgeschakeld wanneer de gebruiker verminderde beweging heeft ingesteld.
 
@@ -24,6 +25,7 @@ De thema's gebruiken CSS-variabelen en zijn daarom eenvoudig aan te passen. De s
 Vereist: Python 3.12 of nieuwer.
 
 ```bash
+python3 -m pip install -r requirements.txt
 python3 run.py
 ```
 
@@ -67,6 +69,14 @@ Zie [Adressen-app als TrueNAS custom app](docs/truenas-custom-app.md) voor insta
 
 De [oorspronkelijke Compose- en Tailscale-handleiding](docs/truenas-tailscale.md) blijft beschikbaar als terugvaloptie.
 
+## Debug pushberichten
+
+Schakel **Instellingen → Debug → Test pushberichten** in en geef de browser toestemming voor meldingen. De eerste test volgt direct; daarna verstuurt de server elke vijf minuten een bericht met de tijd in de tijdzone van het apparaat. Dit werkt ook als de app gesloten is. Schakel de optie uit om het abonnement op de server te verwijderen en de berichten te stoppen.
+
+De optie geldt per browser en apparaat, dus herhaal het inschakelen op beide telefoons. Web Push vereist HTTPS via Tailscale Serve en een browser met pushondersteuning. Op iOS moet de PWA eerst aan het beginscherm zijn toegevoegd.
+
+De VAPID-sleutels worden automatisch gegenereerd en in de SQLite-database bewaard. Neem de volledige `/data`-map daarom op in de back-up. Met `VAPID_SUBJECT` stel je een contactadres zoals `mailto:sam@example.com` in voor de pushdiensten.
+
 ## Updates op TrueNAS
 
 Na een applicatie-wijziging op `main` test en publiceert GitHub automatisch een nieuwe Docker-image. Het script `scripts/update-truenas-app.sh` vergelijkt elke vijf minuten de remote GHCR config-ID met de draaiende container. Alleen bij een verschil maakt het een back-up, haalt het de image expliciet op, redeployt het de custom app en wacht het op een geslaagde health check en het nieuwe image-ID. Zie de [custom-apphandleiding](docs/truenas-custom-app.md) voor de eenmalige installatie en de vereiste cron-outputinstellingen.
@@ -80,6 +90,7 @@ Er is in deze sessie geen directe TrueNAS-koppeling. Daarom kan een chatbericht 
 ## Tests
 
 ```bash
+python3 -m pip install -r requirements.txt
 PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -v
 bash -n scripts/update-adressen.sh
 bash -n scripts/update-truenas-app.sh
@@ -95,6 +106,7 @@ docker build --tag adressen-app:ci .
 - `server/app.py`: HTTP-API, statische PWA en authenticatie.
 - `server/db.py`: SQLite-opslag en activiteitenlog.
 - `server/formats.py`: import- en exportformaten.
+- `server/push.py`: Web Push-abonnementen, VAPID-sleutels en de debugplanner.
 - `public/`: PWA, thema's en gebruikersinterface.
 - `compose.yaml`: eerdere Compose-deployment met hostnetwerk en een `/data`-volume, ook bruikbaar voor rollback.
 - `truenas/compose.yaml`: custom-appdeployment voor TrueNAS Apps met dezelfde datamap en Tailscale-beveiliging.

@@ -36,8 +36,25 @@ CREATE TABLE IF NOT EXISTS activities (
     actor TEXT NOT NULL,
     created_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS app_settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS push_subscriptions (
+    endpoint TEXT PRIMARY KEY,
+    p256dh TEXT NOT NULL,
+    auth TEXT NOT NULL,
+    owner TEXT NOT NULL,
+    actor TEXT NOT NULL,
+    time_zone TEXT NOT NULL DEFAULT 'UTC',
+    debug_enabled INTEGER NOT NULL DEFAULT 0 CHECK(debug_enabled IN (0, 1)),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    last_attempt_at TEXT
+);
 CREATE INDEX IF NOT EXISTS idx_addresses_name ON addresses(last_name, first_name);
 CREATE INDEX IF NOT EXISTS idx_activities_created ON activities(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_push_subscriptions_due ON push_subscriptions(debug_enabled, last_attempt_at);
 """
 
 UPDATE_DETAIL_GROUPS = (
@@ -261,6 +278,106 @@ class Database:
                 connection.execute(
                     "ALTER TABLE activities ADD COLUMN details TEXT NOT NULL DEFAULT ''"
                 )
+
+    def get_setting(self, key):
+        with self.connection() as connection:
+            row = connection.execute(
+                "SELECT value FROM app_settings WHERE key = ?", (key,)
+            ).fetchone()
+            return row["value"] if row is not None else None
+
+    def set_setting(self, key, value):
+        with self.connection() as connection:
+            connection.execute(
+                """
+                INSERT INTO app_settings(key, value) VALUES (?, ?)
+                ON CONFLICT(key) DO UPDATE SET value = excluded.value
+                """,
+                (key, value),
+            )
+
+    def save_push_subscription(self, data, owner, actor, debug_enabled):
+        now = utc_now()
+        with self.connection() as connection:
+            connection.execute(
+                """
+                INSERT INTO push_subscriptions(
+                    endpoint, p256dh, auth, owner, actor, time_zone, debug_enabled,
+                    created_at, updated_at, last_attempt_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)
+                ON CONFLICT(endpoint) DO UPDATE SET
+                    p256dh = excluded.p256dh,
+                    auth = excluded.auth,
+                    owner = excluded.owner,
+                    actor = excluded.actor,
+                    time_zone = excluded.time_zone,
+                    debug_enabled = excluded.debug_enabled,
+                    updated_at = excluded.updated_at,
+                    last_attempt_at = CASE
+                        WHEN push_subscriptions.debug_enabled = 1 AND excluded.debug_enabled = 1
+                        THEN push_subscriptions.last_attempt_at
+                        ELSE NULL
+                    END
+                """,
+                (
+                    data["endpoint"], data["p256dh"], data["auth"], owner,
+                    actor[:150], data["time_zone"], int(debug_enabled), now, now,
+                ),
+            )
+            row = connection.execute(
+                "SELECT * FROM push_subscriptions WHERE endpoint = ?", (data["endpoint"],)
+            ).fetchone()
+            return self.push_subscription_dict(row)
+
+    def push_subscription_dict(self, row):
+        if row is None:
+            return None
+        return {
+            "endpoint": row["endpoint"],
+            "p256dh": row["p256dh"],
+            "auth": row["auth"],
+            "owner": row["owner"],
+            "actor": row["actor"],
+            "timeZone": row["time_zone"],
+            "debugEnabled": bool(row["debug_enabled"]),
+            "lastAttemptAt": row["last_attempt_at"],
+        }
+
+    def get_push_subscription(self, endpoint, owner):
+        with self.connection() as connection:
+            row = connection.execute(
+                "SELECT * FROM push_subscriptions WHERE endpoint = ? AND owner = ?",
+                (endpoint, owner),
+            ).fetchone()
+            return self.push_subscription_dict(row)
+
+    def delete_push_subscription(self, endpoint, owner):
+        with self.connection() as connection:
+            cursor = connection.execute(
+                "DELETE FROM push_subscriptions WHERE endpoint = ? AND owner = ?",
+                (endpoint, owner),
+            )
+            return cursor.rowcount > 0
+
+    def list_due_push_subscriptions(self, cutoff):
+        with self.connection() as connection:
+            rows = connection.execute(
+                """
+                SELECT * FROM push_subscriptions
+                WHERE debug_enabled = 1
+                  AND (last_attempt_at IS NULL OR last_attempt_at <= ?)
+                ORDER BY created_at, endpoint
+                """,
+                (cutoff,),
+            ).fetchall()
+            return [self.push_subscription_dict(row) for row in rows]
+
+    def mark_push_attempt(self, endpoint, attempted_at):
+        with self.connection() as connection:
+            connection.execute(
+                "UPDATE push_subscriptions SET last_attempt_at = ? WHERE endpoint = ?",
+                (attempted_at, endpoint),
+            )
 
     def years_for(self, connection, address_id):
         rows = connection.execute(

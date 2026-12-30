@@ -16,6 +16,9 @@ Alle API-paden zijn relatief aan de app-URL. Mutaties gebruiken JSON en dezelfde
 | --- | --- | --- |
 | `GET` | `/api/health` | Statuscontrole zonder authenticatie. |
 | `GET` | `/api/session` | Huidige gebruiker en authenticatiemodus. |
+| `GET` | `/api/push/config` | Publieke VAPID-sleutel en debugstatus; optioneel met `endpoint` voor de status van dat abonnement. |
+| `PUT` | `/api/push/subscription` | Pushabonnement, tijdzone en debugstatus registreren of bijwerken. |
+| `DELETE` | `/api/push/subscription` | Pushabonnement met de opgegeven `endpoint` verwijderen. |
 | `GET` | `/api/addresses` | Alle adressen; optioneel `search`, `year` en `card_status=all|with|without`. |
 | `POST` | `/api/addresses` | Nieuw adres aanmaken. |
 | `GET` | `/api/addresses/{id}` | Eén adres ophalen. |

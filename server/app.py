@@ -11,6 +11,7 @@ from urllib.parse import parse_qs, unquote, urlsplit
 
 from .db import Database, NotFoundError
 from .formats import addresses_to_text, addresses_to_xlsx, parse_import_text
+from .push import PushService, normalize_push_subscription, push_owner
 from .validation import normalize_address, parse_years
 
 MAX_BODY_BYTES = 2_000_000
@@ -25,6 +26,7 @@ class Config:
     auth_mode: str = "none"
     allowed_users: tuple = ()
     import_token: str | None = None
+    vapid_subject: str = "mailto:admin@example.com"
 
     @classmethod
     def from_env(cls):
@@ -44,6 +46,7 @@ class Config:
             auth_mode=auth_mode,
             allowed_users=allowed_users,
             import_token=import_token,
+            vapid_subject=os.getenv("VAPID_SUBJECT", "mailto:admin@example.com").strip(),
         )
 
 
@@ -73,7 +76,7 @@ def parse_year(value):
     return years[0]
 
 
-def make_handler(config, database):
+def make_handler(config, database, push_service):
     class AppHandler(BaseHTTPRequestHandler):
         server_version = "AdressenApp/1.0"
 
@@ -207,6 +210,12 @@ def make_handler(config, database):
             if self.command in ("POST", "PUT", "DELETE"):
                 self.check_origin()
             query = parse_qs(parsed.query)
+            if parts == ["api", "push", "config"] and self.command == "GET":
+                self.handle_push_config(query, actor)
+                return
+            if parts == ["api", "push", "subscription"]:
+                self.handle_push_subscription(actor)
+                return
             if parts == ["api", "addresses"]:
                 self.handle_addresses_collection(query, actor)
                 return
@@ -235,6 +244,45 @@ def make_handler(config, database):
                 self.handle_import(actor)
                 return
             raise ApiError(404, "API-eindpunt niet gevonden.")
+
+        def handle_push_config(self, query, actor):
+            endpoint = query.get("endpoint", [""])[0]
+            if len(endpoint) > 4096:
+                raise ApiError(400, "Ongeldige push-endpoint.")
+            subscription = None
+            if endpoint:
+                subscription = database.get_push_subscription(endpoint, push_owner(actor))
+            self.send_json(200, {
+                "publicKey": push_service.public_key,
+                **push_service.status(subscription),
+            })
+
+        def handle_push_subscription(self, actor):
+            owner = push_owner(actor)
+            if self.command == "PUT":
+                body = self.read_json()
+                if not isinstance(body, dict) or not isinstance(body.get("debug"), bool):
+                    raise ApiError(400, "Geef een pushabonnement en debugstatus op.")
+                try:
+                    data = normalize_push_subscription(
+                        body.get("subscription"), body.get("timeZone", "UTC")
+                    )
+                except ValueError as error:
+                    raise ApiError(400, str(error)) from error
+                subscription = database.save_push_subscription(
+                    data, owner, actor["name"], body["debug"]
+                )
+                self.send_json(200, push_service.status(subscription))
+                return
+            if self.command == "DELETE":
+                body = self.read_json()
+                endpoint = body.get("endpoint") if isinstance(body, dict) else None
+                if not isinstance(endpoint, str) or not endpoint or len(endpoint) > 4096:
+                    raise ApiError(400, "Geef een geldige push-endpoint op.")
+                database.delete_push_subscription(endpoint, owner)
+                self.send_json(200, {"debugEnabled": False, "nextTestAt": None})
+                return
+            raise ApiError(405, "Methode niet toegestaan.")
 
         def parse_id(self, value):
             try:
@@ -368,8 +416,12 @@ def make_handler(config, database):
 def create_server(config=None, database=None):
     config = config or Config.from_env()
     database = database or Database(config.database_path)
-    server = ThreadingHTTPServer((config.host, config.port), make_handler(config, database))
+    push_service = PushService(config, database)
+    server = ThreadingHTTPServer(
+        (config.host, config.port), make_handler(config, database, push_service)
+    )
     server.daemon_threads = True
     server.app_config = config
     server.app_database = database
+    server.push_service = push_service
     return server

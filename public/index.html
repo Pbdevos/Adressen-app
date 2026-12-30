@@ -7,10 +7,10 @@
   <meta name="description" content="Een privé adresboek voor familie en vrienden, met kerstkaarten en activiteiten.">
   <title>Adressen</title>
   <link rel="manifest" href="/manifest.webmanifest">
-  <link rel="icon" href="/icon-192.png?v=1.3.4" type="image/png">
-  <link rel="apple-touch-icon" href="/icon-192.png?v=1.3.4">
-  <link rel="stylesheet" href="/styles.css?v=1.3.4">
-  <script defer src="/app.js?v=1.3.4"></script>
+  <link rel="icon" href="/icon-192.png?v=1.4.0" type="image/png">
+  <link rel="apple-touch-icon" href="/icon-192.png?v=1.4.0">
+  <link rel="stylesheet" href="/styles.css?v=1.4.0">
+  <script defer src="/app.js?v=1.4.0"></script>
 </head>
 <body>
   <div id="snowfall" class="snowfall" aria-hidden="true"></div>
@@ -122,6 +122,18 @@
         </label>
       </section>
 
+      <section class="panel settings-panel" aria-labelledby="debug-heading">
+        <h3 id="debug-heading">Debug</h3>
+        <label class="debug-option" for="push-debug">
+          <input id="push-debug" type="checkbox">
+          <span class="debug-copy">
+            <strong>Test pushberichten</strong>
+            <span>Bij inschakelen volgt direct een test en daarna elke 5 minuten een bericht met de tijd, ook als de app gesloten is.</span>
+          </span>
+        </label>
+        <p id="push-debug-status" class="muted debug-status" aria-live="polite">Controleren of pushmeldingen beschikbaar zijn…</p>
+      </section>
+
       <div class="transfer-grid">
         <section class="panel">
           <h3>Alles kopiëren of downloaden</h3>
@@ -157,7 +169,7 @@
     </section>
   </main>
 
-  <footer class="app-footer">Versie v1.3.4</footer>
+  <footer class="app-footer">Versie v1.4.0</footer>
 
   <dialog id="address-dialog" class="address-dialog">
     <form id="address-form">
