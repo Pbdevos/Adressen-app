@@ -543,21 +543,30 @@ main {
   font-size: 0.94rem;
 }
 
+.address-title,
 .year-badges,
 .address-actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 0.4rem;
 }
 
+.address-title {
+  gap: 0.65rem;
+}
+
+.year-badges {
+  gap: 0.55rem;
+}
+
 .year-badge {
-  display: inline-block;
-  padding: 0.25rem 0.65rem;
-  border-radius: 999px;
-  background: var(--badge-bg);
-  color: var(--badge-text);
-  font-size: 0.78rem;
-  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 650;
+  white-space: nowrap;
 }
 
 .address-actions {

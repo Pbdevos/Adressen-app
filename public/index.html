@@ -71,8 +71,8 @@
           <span>Kerstkaart</span>
           <select id="card-filter">
             <option value="all">Alle adressen</option>
-            <option value="with">Wel ontvangen</option>
-            <option value="without">Niet ontvangen</option>
+            <option value="with">Wel verstuurd</option>
+            <option value="without">Niet verstuurd</option>
           </select>
         </label>
       </div>
@@ -87,7 +87,7 @@
       <div class="section-heading">
         <div>
           <h2>Kerstkaarten</h2>
-          <p class="muted">Vink per adres aan welke jaren een kaart is ontvangen.</p>
+          <p class="muted">Vink per adres aan in welke jaren jij een kerstkaart hebt verstuurd.</p>
         </div>
         <label class="field year-picker">
           <span>Jaar</span>
@@ -168,7 +168,7 @@
     </section>
   </main>
 
-  <footer class="app-footer">Versie v0.3</footer>
+  <footer class="app-footer">Versie v0.4</footer>
 
   <dialog id="address-dialog" class="address-dialog">
     <form id="address-form">
@@ -201,11 +201,6 @@
         <label class="field">
           <span>Plaats</span>
           <input id="city" maxlength="100" autocomplete="address-level2">
-        </label>
-        <label class="field wide">
-          <span>Kerstkaartjaren</span>
-          <input id="christmas-years" placeholder="Bijvoorbeeld: 2024, 2025, 2026">
-          <small>Scheiding met komma’s; laat leeg als er nog geen kaart is ontvangen.</small>
         </label>
       </div>
       <p class="form-hint">Minimaal een voornaam of achternaam is nodig.</p>

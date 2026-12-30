@@ -86,8 +86,8 @@ class UiV02Tests(unittest.TestCase):
         self.assertIn("<h1>Adressen</h1>", header)
         self.assertIn("🦊", header)
         self.assertIn("Familie de Vos", header)
-        self.assertIn('<footer class="app-footer">Versie v0.3</footer>', self.html)
-        self.assertIn('CACHE_NAME = "adressen-shell-v0.3"', self.sw)
+        self.assertIn('<footer class="app-footer">Versie v0.4</footer>', self.html)
+        self.assertIn('CACHE_NAME = "adressen-shell-v0.4"', self.sw)
 
     def test_light_theme_matches_finhub(self):
         self.assertIn('<html lang="nl" data-theme="licht">', self.html)
@@ -131,6 +131,22 @@ class UiV02Tests(unittest.TestCase):
         reduced_motion = self.css.split("@media (prefers-reduced-motion: reduce)", 1)[1]
         self.assertIn(".snowfall", reduced_motion)
         self.assertIn("display: none !important", reduced_motion)
+
+    def test_christmas_cards_are_sent_and_only_marked_in_cards_tab(self):
+        self.assertIn("Wel verstuurd", self.html)
+        self.assertIn("Niet verstuurd", self.html)
+        self.assertIn("in welke jaren jij een kerstkaart hebt verstuurd", self.html)
+        self.assertNotIn('id="christmas-years"', self.html)
+        self.assertNotIn("een kerstkaart ontvangen", self.html + self.js)
+        self.assertIn('const title = makeElement("div", "address-title");', self.js)
+        self.assertIn("badge.title = `Kerstkaart verstuurd in ${year}`;", self.js)
+        self.assertIn("is in ${year} een kerstkaart verstuurd.", self.js)
+        self.assertIn("Kerstkaart ${year} als verstuurd gemarkeerd.", self.js)
+        self.assertIn("christmasYears: address?.christmasYears || []", self.js)
+        self.assertEqual(self.js.count("await toggleYear(address.id, year, checkbox.checked);"), 1)
+        self.assertNotIn("+ Kaart ${currentYear}", self.js)
+        self.assertRegex(self.css, r"\.address-title,\n\.year-badges,\n\.address-actions\s*\{\s*display: flex")
+        self.assertIn("font-size: 0.75rem", self.css_rule(".year-badge"))
 
     def test_all_static_javascript_ids_exist(self):
         ids = set(re.findall(r'\bid="([^"]+)"', self.html))
