@@ -112,11 +112,12 @@ Push naar main
   → controle op de NAS elke vijf minuten
   → remote config-ID vergelijken met de draaiende container
   → SQLite-back-up bij een nieuwe image
-  → TrueNAS app.redeploy: stoppen, nieuwste image ophalen en starten
-  → health check en nieuwe image-ID-controle
+  → expliciet `docker pull` van de nieuwe image
+  → TrueNAS app.redeploy: stoppen en starten
+  → wachten op een geslaagde health check en het nieuwe image-ID
 ```
 
-Het NAS-script gebruikt lokale `midclt`- en Docker-opdrachten en haalt via uitgaande HTTPS de publieke image-metadata op bij GHCR. Het vergelijkt de remote config-digest voor jouw CPU-architectuur rechtstreeks met de image-ID van de draaiende container, niet met de soms verouderde TrueNAS-vlag `image_updates_available`. Na de redeploy controleert het script de image-ID opnieuw.
+Het NAS-script gebruikt lokale `midclt`- en Docker-opdrachten en haalt via uitgaande HTTPS de publieke image-metadata op bij GHCR. Het vergelijkt de remote config-digest voor jouw CPU-architectuur rechtstreeks met de image-ID van de draaiende container, niet met de soms verouderde TrueNAS-vlag `image_updates_available`. Vóór de redeploy haalt het script de image expliciet op met `docker pull`; daarna wacht het tot de health check slaagt én de draaiende container het remote image-ID heeft.
 
 GitHub heeft geen toegang tot je NAS nodig en er is geen self-hosted runner, door jou beheerde API-sleutel of inkomende firewallpoort nodig. Bij een privé-GHCR-package moet je ook voor deze metadata-opvraging registry-authenticatie configureren.
 
@@ -155,7 +156,7 @@ Schakel deze **nieuwe** taak in. Gebruik niet meer het oude `update-adressen.sh`
 tail -n 50 /mnt/FamilyMedia/apps/adressen/data/truenas-update.log
 ```
 
-De NAS installeert de update tijdens de eerste vijfminutencontrole nadat de GitHub-workflow klaar is. Bij een ongewijzigde image maakt het script geen back-up en herstart het niets. Een mislukte back-up blokkeert de update; een mislukte redeploy, health check of image-ID-controle na de redeploy wordt als fout gelogd. De dagelijkse SQLite-back-up en TrueNAS-snapshots blijven nodig.
+De NAS installeert de update tijdens de eerste vijfminutencontrole nadat de GitHub-workflow klaar is. Bij een ongewijzigde image maakt het script geen back-up en herstart het niets. Een mislukte back-up of `docker pull` blokkeert de redeploy; een mislukte redeploy, health check of image-ID-controle na de redeploy wordt als fout gelogd. De dagelijkse SQLite-back-up en TrueNAS-snapshots blijven nodig.
 
 ## Terug naar een eerdere image
 
