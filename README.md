@@ -8,7 +8,7 @@ Een eenvoudige, Nederlandstalige PWA voor twee gebruikers om adressen van famili
 - Categorieën Familie (blauw), Vrienden/collega's (groen) en Overig (grijs), herkenbaar aan een stip bij de naam.
 - Verstuurde kerstkaarten per adres, getoond als een klein 🎄 met jaar. Vink in het tabblad Kerstkaarten aan welke kaarten je hebt verstuurd; het adresboek heeft filters voor verstuurd/niet verstuurd.
 - Zoeken en sorteren op naam en plaats.
-- Een inklapbaar activiteitenkader met de drie meest recente updates en een teller voor overige activiteiten.
+- Een subtiel, inklapbaar activiteitenkader met de drie meest recente updates en een teller voor overige activiteiten. Updates van dezelfde gebruiker en hetzelfde actietype binnen 24 uur worden gegroepeerd, met een profielicoon en de namen van de betrokken adressen.
 - Een compacte tabbalk die op mobiel zonder scrollen past.
 - Thema en import/export onder het instellingen-tandwiel.
 - Vijf aanpasbare thema's: Licht, Donker, Ocean, Warm en Kerst. Licht en Donker gebruiken neutrale grijstinten; Kerst heeft een blauwe sterrenhemel en vallende sneeuw.

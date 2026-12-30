@@ -1,6 +1,7 @@
+import re
 import sqlite3
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from .validation import display_name
@@ -44,6 +45,119 @@ class NotFoundError(Exception):
 
 def utc_now():
     return datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+
+
+def format_activity_list(items):
+    items = list(dict.fromkeys(items))
+    if len(items) < 2:
+        return items[0] if items else "onbekend adres"
+    if len(items) == 2:
+        return f"{items[0]} en {items[1]}"
+    return f"{', '.join(items[:-1])} en {items[-1]}"
+
+
+def activity_address_name(row):
+    suffix = {
+        "created": " toegevoegd",
+        "updated": " bijgewerkt",
+        "deleted": " verwijderd",
+    }[row["action"]]
+    summary = row["summary"]
+    return summary[:-len(suffix)] if summary.endswith(suffix) else summary
+
+
+def activity_card_details(row):
+    if row["action"] == "christmas_card_added":
+        pattern = r"Kerstkaart (\d{4}) voor (.+) als verstuurd gemarkeerd"
+    else:
+        pattern = r"Markering kerstkaart (\d{4}) voor (.+) verwijderd"
+    match = re.fullmatch(pattern, row["summary"])
+    return (match.group(2), match.group(1)) if match else (row["summary"], None)
+
+
+def activity_group_summary(rows):
+    action = rows[0]["action"]
+    if action in {"created", "updated", "deleted"}:
+        names = [activity_address_name(row) for row in rows]
+        noun = "het adres" if len(set(names)) == 1 else "de adressen"
+        names = format_activity_list(names)
+        if action == "created":
+            return f"voegde {noun} van {names} toe"
+        if action == "updated":
+            return f"paste {noun} aan van {names}"
+        return f"verwijderde {noun} van {names}"
+    if action in {"christmas_card_added", "christmas_card_removed"}:
+        cards = {}
+        for row in rows:
+            name, year = activity_card_details(row)
+            if year is None:
+                return rows[0]["summary"]
+            cards.setdefault(name, set()).add(year)
+        targets = [
+            f"{name} ({', '.join(sorted(years, reverse=True))})"
+            for name, years in cards.items()
+        ]
+        if sum(len(years) for years in cards.values()) == 1:
+            name = next(iter(cards))
+            year = next(iter(cards[name]))
+            if action == "christmas_card_added":
+                return f"markeerde kerstkaart {year} voor {name} als verstuurd"
+            return f"verwijderde de markering voor kerstkaart {year} van {name}"
+        if action == "christmas_card_added":
+            return f"markeerde kerstkaarten als verstuurd voor {format_activity_list(targets)}"
+        return f"verwijderde kerstkaartmarkeringen voor {format_activity_list(targets)}"
+    if action == "imported":
+        totals = [0, 0, 0]
+        for row in rows:
+            match = re.fullmatch(
+                r"(\d+) adressen geïmporteerd \((\d+) nieuw, (\d+) bijgewerkt\)",
+                row["summary"],
+            )
+            if match is None:
+                return rows[0]["summary"]
+            for index, value in enumerate(match.groups()):
+                totals[index] += int(value)
+        return f"importeerde {totals[0]} adressen ({totals[1]} nieuw, {totals[2]} bijgewerkt)"
+    return rows[0]["summary"]
+
+
+def activity_timestamp(row):
+    return datetime.fromisoformat(row["created_at"].replace("Z", "+00:00"))
+
+
+def group_activities(rows):
+    groups = []
+    latest_groups = {}
+    ordered_rows = sorted(
+        rows,
+        key=lambda row: (activity_timestamp(row), row["id"]),
+        reverse=True,
+    )
+    for row in ordered_rows:
+        key = (row["actor"], row["action"])
+        group = latest_groups.get(key)
+        if (
+            group is None
+            or activity_timestamp(group[0]) - activity_timestamp(row) > timedelta(days=1)
+        ):
+            group = []
+            groups.append(group)
+            latest_groups[key] = group
+        group.append(row)
+    return groups
+
+
+def activity_group_dict(rows):
+    latest = rows[0]
+    return {
+        "id": latest["id"],
+        "action": latest["action"],
+        "addressId": latest["address_id"],
+        "summary": activity_group_summary(rows),
+        "actor": latest["actor"],
+        "createdAt": latest["created_at"],
+        "count": len(rows),
+    }
 
 
 class Database:
@@ -234,25 +348,17 @@ class Database:
         limit = max(1, min(limit, 100))
         with self.connection() as connection:
             rows = connection.execute(
-                "SELECT * FROM activities ORDER BY id DESC LIMIT ?",
-                (limit,),
+                "SELECT * FROM activities ORDER BY created_at DESC, id DESC"
             ).fetchall()
-        return [
-            {
-                "id": row["id"],
-                "action": row["action"],
-                "addressId": row["address_id"],
-                "summary": row["summary"],
-                "actor": row["actor"],
-                "createdAt": row["created_at"],
-            }
-            for row in rows
-        ]
+        groups = group_activities(rows)
+        return [activity_group_dict(group) for group in groups[:limit]]
 
     def count_activities(self):
         with self.connection() as connection:
-            row = connection.execute("SELECT COUNT(*) AS total FROM activities").fetchone()
-        return row["total"]
+            rows = connection.execute(
+                "SELECT id, actor, action, created_at FROM activities ORDER BY created_at DESC, id DESC"
+            ).fetchall()
+        return len(group_activities(rows))
 
     def find_import_match(self, connection, data):
         if data.get("id"):

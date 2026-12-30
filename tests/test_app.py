@@ -131,17 +131,107 @@ class DatabaseTests(unittest.TestCase):
         self.assertEqual(created["christmasYears"], [2024])
         updated = self.database.set_christmas_year(created["id"], 2025, True, "Alex")
         self.assertEqual(updated["christmasYears"], [2024, 2025])
-        self.assertIn("als verstuurd gemarkeerd", self.database.list_activities()[0]["summary"])
+        self.assertIn("markeerde kerstkaart 2025 voor Jan Jansen als verstuurd", self.database.list_activities()[0]["summary"])
         updated = self.database.set_christmas_year(created["id"], 2024, False, "Alex")
         self.assertEqual(updated["christmasYears"], [2025])
         activities = self.database.list_activities()
         self.assertEqual(activities[0]["action"], "christmas_card_removed")
         self.assertEqual(activities[0]["actor"], "Alex")
-        self.assertIn("Markering kerstkaart 2024", activities[0]["summary"])
+        self.assertIn("verwijderde de markering voor kerstkaart 2024 van Jan Jansen", activities[0]["summary"])
         self.database.delete_address(created["id"], "Sam")
         with self.assertRaises(NotFoundError):
             self.database.get_address(created["id"])
         self.assertEqual(self.database.list_activities()[0]["action"], "deleted")
+
+    def test_activities_group_by_actor_action_and_24_hour_window(self):
+        with self.database.connection() as connection:
+            self.database.record_activity(
+                connection, "updated", None, "Piet Bakker bijgewerkt", "Cristine", "2026-04-10T09:00:00Z"
+            )
+            self.database.record_activity(
+                connection, "updated", None, "Jan Jansen bijgewerkt", "Cristine", "2026-04-10T10:00:00Z"
+            )
+            self.database.record_activity(
+                connection, "created", None, "Jan Jansen toegevoegd", "Cristine", "2026-04-10T11:00:00Z"
+            )
+            self.database.record_activity(
+                connection, "updated", None, "Jan Jansen bijgewerkt", "Sam", "2026-04-10T12:00:00Z"
+            )
+            self.database.record_activity(
+                connection, "updated", None, "Jan Jansen bijgewerkt", "Cristine", "2026-04-11T11:00:00Z"
+            )
+        activities = self.database.list_activities()
+        self.assertEqual(len(activities), 4)
+        self.assertEqual(self.database.count_activities(), 4)
+        group = next(
+            activity for activity in activities
+            if activity["actor"] == "Cristine"
+            and activity["action"] == "updated"
+            and activity["createdAt"].startswith("2026-04-10")
+        )
+        self.assertEqual(group["count"], 2)
+        self.assertEqual(group["summary"], "paste de adressen aan van Jan Jansen en Piet Bakker")
+        self.assertEqual(group["createdAt"], "2026-04-10T10:00:00Z")
+
+    def test_activities_group_across_midnight_within_24_hours(self):
+        with self.database.connection() as connection:
+            self.database.record_activity(
+                connection, "updated", None, "Jan Jansen bijgewerkt", "Cristine", "2026-04-10T23:30:00Z"
+            )
+            self.database.record_activity(
+                connection, "updated", None, "Piet Bakker bijgewerkt", "Cristine", "2026-04-11T00:30:00Z"
+            )
+        activities = self.database.list_activities()
+        self.assertEqual(len(activities), 1)
+        self.assertEqual(activities[0]["count"], 2)
+        self.assertEqual(
+            activities[0]["summary"],
+            "paste de adressen aan van Piet Bakker en Jan Jansen",
+        )
+
+    def test_card_and_import_groups_have_combined_summaries(self):
+        with self.database.connection() as connection:
+            self.database.record_activity(
+                connection,
+                "christmas_card_added",
+                None,
+                "Kerstkaart 2024 voor Jan Jansen als verstuurd gemarkeerd",
+                "Cristine",
+                "2026-04-10T09:00:00Z",
+            )
+            self.database.record_activity(
+                connection,
+                "christmas_card_added",
+                None,
+                "Kerstkaart 2025 voor Jan Jansen als verstuurd gemarkeerd",
+                "Cristine",
+                "2026-04-10T10:00:00Z",
+            )
+            self.database.record_activity(
+                connection,
+                "imported",
+                None,
+                "2 adressen geïmporteerd (1 nieuw, 1 bijgewerkt)",
+                "Cristine",
+                "2026-04-10T11:00:00Z",
+            )
+            self.database.record_activity(
+                connection,
+                "imported",
+                None,
+                "3 adressen geïmporteerd (2 nieuw, 1 bijgewerkt)",
+                "Cristine",
+                "2026-04-10T12:00:00Z",
+            )
+        activities = self.database.list_activities()
+        self.assertEqual(len(activities), 2)
+        self.assertEqual(activities[0]["count"], 2)
+        self.assertEqual(activities[0]["summary"], "importeerde 5 adressen (3 nieuw, 2 bijgewerkt)")
+        self.assertEqual(activities[1]["count"], 2)
+        self.assertEqual(
+            activities[1]["summary"],
+            "markeerde kerstkaarten als verstuurd voor Jan Jansen (2025, 2024)",
+        )
 
     def test_import_updates_duplicates_and_merges_years(self):
         created = self.database.create_address(self.address, "Sam")
@@ -270,9 +360,18 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(updated["address"]["city"], "Haarlem")
         self.assertEqual(updated["address"]["category"], "familie")
+        payload["city"] = "Zwolle"
+        status, updated, _ = self.json_request("PUT", f"/api/addresses/{address_id}", payload)
+        self.assertEqual(status, 200)
+        self.assertEqual(updated["address"]["city"], "Zwolle")
         status, activities, _ = self.json_request("GET", "/api/activities")
         self.assertEqual(status, 200)
         self.assertEqual(activities["activities"][0]["action"], "updated")
+        self.assertEqual(activities["activities"][0]["count"], 2)
+        self.assertEqual(
+            activities["activities"][0]["summary"],
+            "paste het adres aan van Jan Jansen",
+        )
         self.assertEqual(activities["total"], 2)
         status, limited, _ = self.json_request("GET", "/api/activities?limit=1")
         self.assertEqual(status, 200)

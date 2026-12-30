@@ -361,8 +361,26 @@ function renderActivities() {
   }
   activities.forEach(activity => {
     const item = makeElement("article", "activity-item");
-    item.append(makeElement("p", "", activity.summary));
-    item.append(makeElement("p", "activity-meta", `${activity.actor} · ${formatDate(activity.createdAt)}`));
+    const actor = activity.actor || "Onbekende gebruiker";
+    const avatar = makeElement(
+      "span",
+      "user-avatar activity-avatar",
+      actor.charAt(0).toLocaleUpperCase("nl") || "?"
+    );
+    avatar.setAttribute("aria-hidden", "true");
+    const body = makeElement("div", "activity-body");
+    const summary = makeElement("p", "activity-summary");
+    summary.append(
+      makeElement("strong", "activity-actor", actor),
+      document.createTextNode(` ${activity.summary}`)
+    );
+    body.append(summary);
+    const count = activity.count || 1;
+    const meta = count > 1
+      ? `${count} updates · ${formatDate(activity.createdAt)}`
+      : formatDate(activity.createdAt);
+    body.append(makeElement("p", "activity-meta", meta));
+    item.append(avatar, body);
     list.append(item);
   });
 }
