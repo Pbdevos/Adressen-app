@@ -117,23 +117,30 @@ class PushService:
 
     def status(self, subscription, now=None):
         now = now or datetime.now(timezone.utc)
-        if not subscription or not subscription["debugEnabled"]:
-            return {"debugEnabled": False, "nextTestAt": None}
-        last_attempt = subscription["lastAttemptAt"]
-        if last_attempt is None:
-            next_test = now
-        else:
-            previous = datetime.fromisoformat(last_attempt.replace("Z", "+00:00"))
-            next_test = previous + PUSH_INTERVAL
-        return {"debugEnabled": True, "nextTestAt": iso_timestamp(next_test)}
+        enabled = subscription is not None
+        periodic = enabled and subscription["debugEnabled"]
+        next_test_at = None
+        if periodic:
+            last_attempt = subscription["lastAttemptAt"]
+            if last_attempt is None:
+                next_test = now
+            else:
+                previous = datetime.fromisoformat(last_attempt.replace("Z", "+00:00"))
+                next_test = previous + PUSH_INTERVAL
+            next_test_at = iso_timestamp(next_test)
+        return {
+            "enabled": enabled,
+            "debugEnabled": periodic,
+            "nextTestAt": next_test_at,
+        }
 
     def send(self, subscription, now):
         local_time = now.astimezone(ZoneInfo(subscription["timeZone"]))
         payload = json.dumps({
-            "title": "Adressen debug",
-            "body": f"Test pushbericht om {local_time:%H:%M:%S} ({subscription['timeZone']})",
+            "title": "Adressen test",
+            "body": f"Test pushmelding om {local_time:%H:%M:%S} ({subscription['timeZone']})",
             "icon": "/icon-192.png",
-            "tag": "adressen-debug",
+            "tag": "adressen-test",
             "data": {"url": "/", "sentAt": iso_timestamp(now)},
         }, ensure_ascii=False)
         return self.sender(
@@ -147,6 +154,11 @@ class PushService:
             timeout=10,
             ttl=int(PUSH_INTERVAL.total_seconds()),
         )
+
+    def send_now(self, subscription):
+        now = datetime.now(timezone.utc)
+        self.send(subscription, now)
+        return {"sent": True, "sentAt": iso_timestamp(now)}
 
     def send_due(self, now=None):
         now = now or datetime.now(timezone.utc)
@@ -181,7 +193,7 @@ class PushScheduler:
         if self.thread and self.thread.is_alive():
             return
         self.stop_event.clear()
-        self.thread = threading.Thread(target=self.run, name="push-debug", daemon=True)
+        self.thread = threading.Thread(target=self.run, name="push-periodic", daemon=True)
         self.thread.start()
 
     def run(self):

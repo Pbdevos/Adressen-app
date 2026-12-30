@@ -398,7 +398,7 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(json.loads(body)["display"], "fullscreen")
         self.assertIn("Content-Security-Policy", headers)
-        for path in ("/app.js?v=1.4.0", "/styles.css?v=1.4.0", "/sw.js", "/manifest.webmanifest"):
+        for path in ("/app.js?v=1.5.0", "/styles.css?v=1.5.0", "/sw.js", "/manifest.webmanifest"):
             status, _, headers = self.request("GET", path)
             self.assertEqual(status, 200)
             self.assertEqual(headers["Cache-Control"], "no-cache")
