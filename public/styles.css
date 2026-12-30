@@ -374,11 +374,11 @@ small {
 .tabs {
   display: flex;
   align-items: stretch;
-  gap: 0.65rem;
+  gap: 0.5rem;
   width: 100%;
   max-width: none;
   margin: 0;
-  padding: 0 1.5rem 1rem;
+  padding: 0 1.5rem 0.75rem;
   overflow: visible;
 }
 
@@ -386,20 +386,21 @@ small {
   display: grid;
   flex: 1;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.25rem;
-  padding: 0.3rem;
+  gap: 0.2rem;
+  padding: 0.2rem;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 1rem;
+  border-radius: 0.85rem;
   box-shadow: var(--shadow);
 }
 
 .tab {
   min-width: 0;
-  padding: 0.6rem 0.75rem;
+  padding: 0.35rem 0.75rem;
   background: transparent;
   color: var(--muted);
-  border-radius: 0.75rem;
+  border-radius: 0.65rem;
+  line-height: 1.25;
   text-align: center;
   white-space: nowrap;
 }
@@ -409,15 +410,15 @@ small {
   flex: 0 0 auto;
   align-items: center;
   justify-content: center;
-  width: 3.25rem;
-  min-height: 3rem;
+  width: 2.75rem;
+  min-height: 2.5rem;
   padding: 0;
   background: var(--surface);
   border-color: var(--border);
-  border-radius: 1rem;
+  border-radius: 0.85rem;
   box-shadow: var(--shadow);
   color: var(--text);
-  font-size: 1.25rem;
+  font-size: 1.1rem;
 }
 
 .tab.active {
@@ -460,11 +461,26 @@ main {
 }
 
 .address-heading {
-  margin-top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0 0 1rem;
+  padding: 0.65rem 0.85rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  box-shadow: var(--shadow);
 }
 
 .address-heading p {
+  min-width: 0;
   margin: 0;
+}
+
+.address-heading .primary {
+  flex: 0 0 auto;
+  padding: 0.5rem 0.8rem;
 }
 
 .filters {
@@ -1031,6 +1047,40 @@ main {
   color: var(--danger);
 }
 
+@media (min-width: 801px) {
+  .tabs {
+    width: 50%;
+    min-width: 30rem;
+    max-width: 42rem;
+    margin: 0 auto;
+    padding-right: 0;
+    padding-left: 0;
+  }
+
+  .address-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) 7rem 7.25rem;
+  }
+
+  .address-title {
+    grid-column: 1;
+    min-width: 0;
+  }
+
+  .address-details {
+    grid-column: 2;
+  }
+
+  .year-badges {
+    grid-column: 3;
+  }
+
+  .address-actions {
+    grid-column: 4;
+    justify-content: flex-end;
+  }
+}
+
 @media (max-width: 800px) {
   .app-header {
     flex-wrap: wrap;
@@ -1116,15 +1166,29 @@ main {
   }
 
   .tab {
-    padding: 0.55rem 0.35rem;
+    padding: 0.35rem 0.3rem;
     font-size: 0.86rem;
   }
 
   .settings-tab {
-    width: 3rem;
-    min-height: 2.9rem;
+    width: 2.75rem;
+    min-height: 2.5rem;
     padding: 0;
-    font-size: 1.2rem;
+    font-size: 1.1rem;
+  }
+
+  .address-heading {
+    gap: 0.5rem;
+    padding: 0.55rem 0.65rem;
+  }
+
+  .address-heading p,
+  .address-heading .primary {
+    font-size: 0.82rem;
+  }
+
+  .address-heading .primary {
+    padding: 0.45rem 0.6rem;
   }
 
   .form-grid {
