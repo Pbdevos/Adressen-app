@@ -85,7 +85,10 @@ class UiV02Tests(unittest.TestCase):
         self.assertNotIn('id="theme-select"', header)
         self.assertNotIn('id="view-transfer"', self.html)
 
-    def test_settings_profile_has_avatar_and_session_details(self):
+    def test_profile_has_round_initial_avatars_without_connection_details(self):
+        header = re.search(r"<header.*?</header>", self.html, re.DOTALL).group(0)
+        self.assertIn('id="current-user-avatar"', header)
+        self.assertIn('class="user-avatar user-avatar-header"', header)
         settings = self.html.split('id="view-settings"', 1)[1].split("</main>", 1)[0]
         profile = settings.split('class="panel settings-panel profile-panel"', 1)[1].split("</section>", 1)[0]
         self.assertIn("Profiel", profile)
@@ -99,10 +102,17 @@ class UiV02Tests(unittest.TestCase):
         self.assertIn("width: 2.75rem", avatar)
         self.assertIn("height: 2.75rem", avatar)
         self.assertIn("border-radius: 50%", avatar)
+        self.assertIn("background: #ec4899", avatar)
+        self.assertIn("background: #3b82f6", self.css_rule(".user-avatar-peter"))
         self.assertIn("function renderUserProfile()", self.js)
-        self.assertIn('const connection = local ? "Lokaal" : "Tailscale";', self.js)
-        self.assertIn('byId("settings-current-user").textContent = `${name} · ${connection}`;', self.js)
-        self.assertIn('byId("settings-user-avatar").textContent = name.charAt(0)', self.js)
+        self.assertIn('const isPeter = firstName === "peter";', self.js)
+        self.assertIn('avatar.classList.toggle("user-avatar-peter", isPeter);', self.js)
+        self.assertIn("avatar.textContent = initial;", self.js)
+        self.assertIn('byId("current-user").textContent = name;', self.js)
+        self.assertIn('byId("settings-current-user").textContent = name;', self.js)
+        self.assertIn('byId("current-user-avatar").hidden = false;', self.js)
+        self.assertNotIn("· Tailscale", self.js)
+        self.assertNotIn("const connection =", self.js)
 
     def test_brand_has_no_image_and_footer_has_version(self):
         header = re.search(r"<header.*?</header>", self.html, re.DOTALL).group(0)
