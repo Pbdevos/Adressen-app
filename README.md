@@ -13,9 +13,9 @@ Een eenvoudige, Nederlandstalige PWA voor twee gebruikers om adressen van famili
 - Thema en import/export onder het instellingen-tandwiel.
 - Vijf aanpasbare thema's: Licht, Donker, Ocean, Warm en Kerst. Licht en Donker gebruiken neutrale grijstinten; Kerst heeft een blauwe sterrenhemel en vallende sneeuw.
 - Kopiëren van één adres of alle adressen als tekst.
-- Import van JSON, CSV, TSV en gelabelde tekst; export als JSON, CSV en tekst.
+- Import van JSON, CSV, TSV en gelabelde tekst; export als Excel (.xlsx) en tekst.
 - Installeerbare PWA met een offline shell. Adresgegevens zelf zijn alleen online beschikbaar omdat ze centraal op de NAS staan.
-- Versie **v1.0.2** onderin de app.
+- Versie **v1.1.0** onderin de app.
 
 De thema's gebruiken CSS-variabelen en zijn daarom eenvoudig aan te passen. De sneeuwanimatie wordt uitgeschakeld wanneer de gebruiker verminderde beweging heeft ingesteld.
 
@@ -46,9 +46,11 @@ Categorie: familie
 Kerstkaartjaren: 2024, 2025
 ```
 
-Meerdere adressen scheid je met een lege regel. CSV/TSV kan Nederlandse of Engelse kolommen hebben, zoals `voornaam`, `achternaam`, `straat`, `huisnummer`, `postcode`, `plaats`, `categorie` en `kerstkaartjaren`, of de camelCase-velden uit de JSON-export.
+Meerdere adressen scheid je met een lege regel. CSV/TSV kan Nederlandse of Engelse kolommen hebben, zoals `voornaam`, `achternaam`, `straat`, `huisnummer`, `postcode`, `plaats`, `categorie` en `kerstkaartjaren`, of de camelCase-velden uit de JSON-import.
 
-Bij import wordt een bestaand adres herkend aan de combinatie van naam en adresgegevens. Een JSON-export kan ook via het adres-ID bijwerken. Bestaande kerstkaartjaren blijven behouden en nieuwe jaren worden samengevoegd. Import verwijdert geen adressen. Alle regels worden eerst gevalideerd; bij een fout wordt niets geïmporteerd.
+Bij import wordt een bestaand adres herkend aan de combinatie van naam en adresgegevens. Een JSON-import kan ook via het adres-ID bijwerken. Bestaande kerstkaartjaren blijven behouden en nieuwe jaren worden samengevoegd. Import verwijdert geen adressen. Alle regels worden eerst gevalideerd; bij een fout wordt niets geïmporteerd.
+
+De Excel-export downloadt een `.xlsx`-bestand met één regel per adres en de kolommen Voornaam, Achternaam, Straat, Huisnummer, Postcode, Plaats, Categorie en Kerstkaartjaren. Het bestand opent direct in Excel of LibreOffice.
 
 De categorie is optioneel en kan `familie`, `vrienden` of `overig` zijn. Zonder categorie wordt `overig` gebruikt.
 

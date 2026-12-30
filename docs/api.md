@@ -24,7 +24,7 @@ Alle API-paden zijn relatief aan de app-URL. Mutaties gebruiken JSON en dezelfde
 | `POST` | `/api/addresses/{id}/christmas-cards` | Body `{"year": 2026}`; jaar als verstuurde kerstkaart markeren. |
 | `DELETE` | `/api/addresses/{id}/christmas-cards/{year}` | Markering voor verstuurde kerstkaart verwijderen. |
 | `GET` | `/api/activities?limit=40` | Nieuwste activiteiten, maximaal 100, plus `total` voor het totale aantal. |
-| `GET` | `/api/export?format=json|csv|txt` | Alle adressen downloaden. |
+| `GET` | `/api/export?format=xlsx|txt` | Alle adressen downloaden als Excel (.xlsx) of tekst. |
 | `POST` | `/api/import` | Adressen valideren en in één transactie importeren. |
 
 ## Adresobject
