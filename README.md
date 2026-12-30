@@ -1,3 +1,75 @@
 # Adressen-app
 
-Een privé PWA voor het gedeeld bijhouden van adressen, kerstkaarten en activiteiten op TrueNAS SCALE via Tailscale.
+Een eenvoudige, Nederlandstalige PWA voor twee gebruikers om adressen van familie en vrienden gedeeld bij te houden. De applicatie gebruikt Python en SQLite, zonder JavaScript-buildstap of externe runtime-services. De database kan op een TrueNAS SCALE-dataset staan en de app is bedoeld om privé via Tailscale Serve te gebruiken.
+
+## Functionaliteit
+
+- Adressen met voornaam, achternaam, straat, huisnummer, postcode en plaats.
+- Kerstkaartjaren per adres, met een apart jaaroverzicht en filters voor ontvangen/niet ontvangen.
+- Zoeken en sorteren op naam en plaats.
+- Laatste activiteit met de gebruiker en het tijdstip van elke wijziging.
+- Vier aanpasbare thema's: Licht, Donker, Ocean en Warm.
+- Kopiëren van één adres of alle adressen als tekst.
+- Import van JSON, CSV, TSV en gelabelde tekst; export als JSON, CSV en tekst.
+- Installeerbare PWA met een offline shell. Adresgegevens zelf zijn alleen online beschikbaar omdat ze centraal op de NAS staan.
+
+De thema's gebruiken CSS-variabelen en zijn daarom eenvoudig aan te passen. Een exacte visuele kopie van FinHub is niet verondersteld: daarvoor is een FinHub-link of screenshot nodig.
+
+## Lokaal starten
+
+Vereist: Python 3.12 of nieuwer.
+
+```bash
+python3 run.py
+```
+
+Open [http://127.0.0.1:8765](http://127.0.0.1:8765). Standaard luistert de app alleen op loopback en is `AUTH_MODE=none` voor lokaal gebruik. De database wordt aangemaakt op `data/adressen.db`.
+
+Voor een gedeelde installatie gebruik je de Tailscale-modus uit de deploymentdocumentatie; zet de app nooit zonder aanvullende beveiliging open op het lokale netwerk of internet.
+
+## Import en export
+
+De import accepteert onder andere dit formaat:
+
+```text
+Voornaam: Jan
+Achternaam: Jansen
+Straat: Dorpsstraat
+Huisnummer: 12
+Postcode: 1234 AB
+Plaats: Amsterdam
+Kerstkaartjaren: 2024, 2025
+```
+
+Meerdere adressen scheid je met een lege regel. CSV/TSV kan Nederlandse of Engelse kolommen hebben, zoals `voornaam`, `achternaam`, `straat`, `huisnummer`, `postcode`, `plaats` en `kerstkaartjaren`, of de camelCase-velden uit de JSON-export.
+
+Bij import wordt een bestaand adres herkend aan de combinatie van naam en adresgegevens. Een JSON-export kan ook via het adres-ID bijwerken. Bestaande kerstkaartjaren blijven behouden en nieuwe jaren worden samengevoegd. Import verwijdert geen adressen. Alle regels worden eerst gevalideerd; bij een fout wordt niets geïmporteerd.
+
+## TrueNAS SCALE en Tailscale
+
+Zie [TrueNAS en Tailscale installeren](docs/truenas-tailscale.md) voor de dataset, Docker-image, loopback-binding, Tailscale Serve en toegangsbeperking voor jou en je partner. De belangrijkste beveiliging is:
+
+- de app luistert op `127.0.0.1:8765`;
+- Tailscale Serve maakt de HTTPS-verbinding binnen je tailnet;
+- `AUTH_MODE=tailscale` controleert de identiteitsheaders en `ALLOWED_USERS`;
+- Tailscale Funnel en publieke ingress blijven uit.
+
+## Import vanuit een agent
+
+Er is in deze sessie geen directe TrueNAS-koppeling. Daarom kan een chatbericht niet automatisch naar jouw NAS worden geschreven. De app heeft wel een afgeschermd `POST /api/import`-eindpunt. Een later gekoppelde agent kan hiermee adressen aanleveren via een optionele import-token. Zie [API en agent-import](docs/api.md). Deel nooit een echte token in de chat of in Git.
+
+## Tests
+
+```bash
+PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -v
+node --check public/app.js
+node --check public/sw.js
+```
+
+## Belangrijke bestanden
+
+- `server/app.py`: HTTP-API, statische PWA en authenticatie.
+- `server/db.py`: SQLite-opslag en activiteitenlog.
+- `server/formats.py`: import- en exportformaten.
+- `public/`: PWA, thema's en gebruikersinterface.
+- `compose.yaml`: productiedeployment met hostnetwerk en een `/data`-volume.

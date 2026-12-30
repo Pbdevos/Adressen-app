@@ -1,0 +1,303 @@
+import json
+import tempfile
+import threading
+import unittest
+from pathlib import Path
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
+
+from server.app import Config, create_server
+from server.db import Database, NotFoundError
+from server.formats import addresses_to_csv, addresses_to_json, addresses_to_text, parse_import_text
+from server.validation import normalize_address
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+class ValidationAndFormatTests(unittest.TestCase):
+    def test_dutch_and_camel_case_fields_are_normalized(self):
+        address = normalize_address({
+            "voornaam": "Jan",
+            "achternaam": "Jansen",
+            "straat_huisnummer": "Dorpsstraat 12A",
+            "postcode": "1234 AB",
+            "plaats": "Amsterdam",
+            "kerstkaartjaren": "2024, 2025;2024",
+        })
+        self.assertEqual(address["first_name"], "Jan")
+        self.assertEqual(address["last_name"], "Jansen")
+        self.assertEqual(address["street"], "Dorpsstraat")
+        self.assertEqual(address["house_number"], "12A")
+        self.assertEqual(address["christmas_years"], [2024, 2025])
+
+    def test_camel_case_export_can_be_imported(self):
+        address = normalize_address({
+            "firstName": "Sam",
+            "lastName": "de Vries",
+            "houseNumber": "8",
+            "postalCode": "3456 CD",
+            "christmasYears": [2026],
+        })
+        self.assertEqual(address["first_name"], "Sam")
+        self.assertEqual(address["house_number"], "8")
+        self.assertEqual(address["christmas_years"], [2026])
+
+    def test_name_and_years_are_validated(self):
+        with self.assertRaises(ValueError):
+            normalize_address({"city": "Amsterdam"})
+        with self.assertRaises(ValueError):
+            normalize_address({"firstName": "Jan", "christmasYears": "20x4"})
+        with self.assertRaises(ValueError):
+            normalize_address({"firstName": "Jan", "christmasYears": [1800]})
+
+    def test_labeled_text_round_trip(self):
+        original = {
+            "id": 4,
+            "firstName": "Jan",
+            "lastName": "Jansen",
+            "street": "Dorpsstraat",
+            "houseNumber": "12",
+            "postalCode": "1234 AB",
+            "city": "Amsterdam",
+            "christmasYears": [2024, 2025],
+        }
+        entries = parse_import_text(addresses_to_text([original]))
+        normalized = normalize_address(entries[0])
+        self.assertEqual(normalized["first_name"], "Jan")
+        self.assertEqual(normalized["house_number"], "12")
+        self.assertEqual(normalized["christmas_years"], [2024, 2025])
+
+    def test_csv_and_json_round_trip(self):
+        address = {
+            "id": 2,
+            "firstName": "Sam",
+            "lastName": "de Vries",
+            "street": "Lange Laan",
+            "houseNumber": "8",
+            "postalCode": "3456 CD",
+            "city": "Utrecht",
+            "christmasYears": [2025, 2026],
+        }
+        csv_entry = parse_import_text(addresses_to_csv([address]))[0]
+        self.assertEqual(normalize_address(csv_entry)["city"], "Utrecht")
+        json_entry = parse_import_text(addresses_to_json([address]))[0]
+        self.assertEqual(normalize_address(json_entry)["id"], 2)
+        self.assertEqual(normalize_address(json_entry)["christmas_years"], [2025, 2026])
+
+
+class DatabaseTests(unittest.TestCase):
+    def setUp(self):
+        self.tempdir = tempfile.TemporaryDirectory()
+        self.database = Database(Path(self.tempdir.name) / "adressen.db")
+        self.address = normalize_address({
+            "firstName": "Jan",
+            "lastName": "Jansen",
+            "street": "Dorpsstraat",
+            "houseNumber": "12",
+            "postalCode": "1234 AB",
+            "city": "Amsterdam",
+            "christmasYears": [2024],
+        })
+
+    def tearDown(self):
+        self.tempdir.cleanup()
+
+    def test_create_update_cards_and_activities(self):
+        created = self.database.create_address(self.address, "Sam")
+        self.assertEqual(created["christmasYears"], [2024])
+        updated = self.database.set_christmas_year(created["id"], 2025, True, "Alex")
+        self.assertEqual(updated["christmasYears"], [2024, 2025])
+        updated = self.database.set_christmas_year(created["id"], 2024, False, "Alex")
+        self.assertEqual(updated["christmasYears"], [2025])
+        activities = self.database.list_activities()
+        self.assertEqual(activities[0]["action"], "christmas_card_removed")
+        self.assertEqual(activities[0]["actor"], "Alex")
+        self.database.delete_address(created["id"], "Sam")
+        with self.assertRaises(NotFoundError):
+            self.database.get_address(created["id"])
+        self.assertEqual(self.database.list_activities()[0]["action"], "deleted")
+
+    def test_import_updates_duplicates_and_merges_years(self):
+        created = self.database.create_address(self.address, "Sam")
+        duplicate = dict(self.address)
+        duplicate["christmas_years"] = [2025]
+        result = self.database.import_addresses([duplicate], "Import")
+        self.assertEqual(result, {"received": 1, "created": 0, "updated": 1})
+        addresses = self.database.list_addresses()
+        self.assertEqual(len(addresses), 1)
+        self.assertEqual(addresses[0]["id"], created["id"])
+        self.assertEqual(addresses[0]["christmasYears"], [2024, 2025])
+
+    def test_search_and_card_filter(self):
+        self.database.create_address(self.address, "Sam")
+        other = normalize_address({"firstName": "Alex", "lastName": "Bakker", "city": "Utrecht"})
+        self.database.create_address(other, "Sam")
+        self.assertEqual(len(self.database.list_addresses(search="amster")), 1)
+        self.assertEqual(len(self.database.list_addresses(year=2024, card_status="with")), 1)
+        self.assertEqual(len(self.database.list_addresses(year=2024, card_status="without")), 1)
+
+
+class ApiTests(unittest.TestCase):
+    def setUp(self):
+        self.tempdir = tempfile.TemporaryDirectory()
+        self.config = Config(
+            host="127.0.0.1",
+            port=0,
+            database_path=str(Path(self.tempdir.name) / "api.db"),
+            public_dir=ROOT / "public",
+            auth_mode="none",
+        )
+        self.server = create_server(self.config)
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+        self.base = f"http://127.0.0.1:{self.server.server_port}"
+
+    def tearDown(self):
+        self.server.shutdown()
+        self.server.server_close()
+        self.thread.join(timeout=5)
+        self.tempdir.cleanup()
+
+    def request(self, method, path, payload=None, raw=None, headers=None):
+        request_headers = {"X-User-Name": "Testgebruiker"}
+        request_headers.update(headers or {})
+        data = raw
+        if payload is not None:
+            data = json.dumps(payload).encode("utf-8")
+            request_headers["Content-Type"] = "application/json"
+        request = Request(self.base + path, data=data, headers=request_headers, method=method)
+        try:
+            with urlopen(request, timeout=5) as response:
+                return response.status, response.read(), response.headers
+        except HTTPError as error:
+            return error.code, error.read(), error.headers
+
+    def json_request(self, method, path, payload=None, headers=None):
+        status, body, response_headers = self.request(method, path, payload=payload, headers=headers)
+        return status, json.loads(body), response_headers
+
+    def test_static_health_and_pwa_files(self):
+        status, body, _ = self.request("GET", "/")
+        self.assertEqual(status, 200)
+        self.assertIn("Adresboek", body.decode("utf-8"))
+        status, body, _ = self.request("GET", "/api/health")
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body), {"status": "ok"})
+        status, body, headers = self.request("GET", "/manifest.webmanifest")
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body)["display"], "standalone")
+        self.assertIn("Content-Security-Policy", headers)
+
+    def test_address_crud_and_activity_api(self):
+        payload = {
+            "firstName": "Jan",
+            "lastName": "Jansen",
+            "street": "Dorpsstraat",
+            "houseNumber": "12",
+            "postalCode": "1234 AB",
+            "city": "Amsterdam",
+            "christmasYears": [2025],
+        }
+        status, created, _ = self.json_request("POST", "/api/addresses", payload)
+        self.assertEqual(status, 201)
+        address_id = created["address"]["id"]
+        status, fetched, _ = self.json_request("GET", f"/api/addresses/{address_id}")
+        self.assertEqual(status, 200)
+        self.assertEqual(fetched["address"]["city"], "Amsterdam")
+        payload["city"] = "Haarlem"
+        status, updated, _ = self.json_request("PUT", f"/api/addresses/{address_id}", payload)
+        self.assertEqual(status, 200)
+        self.assertEqual(updated["address"]["city"], "Haarlem")
+        status, activities, _ = self.json_request("GET", "/api/activities")
+        self.assertEqual(status, 200)
+        self.assertEqual(activities["activities"][0]["action"], "updated")
+        status, _, _ = self.json_request("DELETE", f"/api/addresses/{address_id}")
+        self.assertEqual(status, 200)
+        status, _, _ = self.json_request("GET", f"/api/addresses/{address_id}")
+        self.assertEqual(status, 404)
+
+    def test_import_export_and_origin_check(self):
+        text = "Voornaam: Jan\nAchternaam: Jansen\nStraat: Dorpsstraat\nHuisnummer: 12\nPostcode: 1234 AB\nPlaats: Amsterdam\nKerstkaartjaren: 2025\n"
+        status, body, _ = self.request(
+            "POST", "/api/import", raw=text.encode("utf-8"), headers={"Content-Type": "text/plain"}
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body)["created"], 1)
+        status, body, headers = self.request("GET", "/api/export?format=csv")
+        self.assertEqual(status, 200)
+        self.assertIn("Jan", body.decode("utf-8"))
+        self.assertIn("attachment", headers["Content-Disposition"])
+        status, error, _ = self.json_request(
+            "POST", "/api/addresses", {"firstName": "Alex"}, headers={"Origin": "https://evil.example"}
+        )
+        self.assertEqual(status, 403)
+        self.assertIn("Cross-origin", error["error"])
+
+    def test_validation_error_does_not_import_partial_data(self):
+        payload = {"addresses": [{"firstName": "Jan"}, {"city": "Zonder naam"}]}
+        status, error, _ = self.json_request("POST", "/api/import", payload)
+        self.assertEqual(status, 400)
+        self.assertIn("Adres 2", error["error"])
+        status, addresses, _ = self.json_request("GET", "/api/addresses")
+        self.assertEqual(status, 200)
+        self.assertEqual(addresses["addresses"], [])
+
+
+class TailscaleAuthTests(unittest.TestCase):
+    def setUp(self):
+        self.tempdir = tempfile.TemporaryDirectory()
+        self.config = Config(
+            host="127.0.0.1",
+            port=0,
+            database_path=str(Path(self.tempdir.name) / "auth.db"),
+            public_dir=ROOT / "public",
+            auth_mode="tailscale",
+            allowed_users=("sam@example.com",),
+            import_token="test-import-secret",
+        )
+        self.server = create_server(self.config)
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+        self.base = f"http://127.0.0.1:{self.server.server_port}"
+
+    def tearDown(self):
+        self.server.shutdown()
+        self.server.server_close()
+        self.thread.join(timeout=5)
+        self.tempdir.cleanup()
+
+    def request(self, path, headers=None, method="GET", payload=None):
+        data = json.dumps(payload).encode("utf-8") if payload is not None else None
+        request_headers = dict(headers or {})
+        if payload is not None:
+            request_headers["Content-Type"] = "application/json"
+        request = Request(self.base + path, data=data, headers=request_headers, method=method)
+        try:
+            with urlopen(request, timeout=5) as response:
+                return response.status, response.read()
+        except HTTPError as error:
+            return error.code, error.read()
+
+    def test_identity_headers_and_allowed_users(self):
+        status, _ = self.request("/api/addresses")
+        self.assertEqual(status, 401)
+        status, _ = self.request("/api/addresses", {"Tailscale-User-Login": "other@example.com"})
+        self.assertEqual(status, 403)
+        status, body = self.request("/api/addresses", {
+            "Tailscale-User-Login": "sam@example.com",
+            "Tailscale-User-Name": "Sam",
+        })
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body)["addresses"], [])
+
+    def test_import_token_is_limited_to_import(self):
+        headers = {"Authorization": "Bearer test-import-secret"}
+        status, body = self.request("/api/import", headers, "POST", {"addresses": [{"firstName": "Jan"}]})
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body)["created"], 1)
+        status, _ = self.request("/api/addresses", headers)
+        self.assertEqual(status, 401)
+
+
+if __name__ == "__main__":
+    unittest.main()

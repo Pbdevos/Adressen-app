@@ -1,0 +1,16 @@
+services:
+  adressen:
+    build:
+      context: .
+    image: adressen-app:local
+    network_mode: host
+    environment:
+      HOST: 127.0.0.1
+      PORT: "8765"
+      DATABASE_PATH: /data/adressen.db
+      AUTH_MODE: tailscale
+      ALLOWED_USERS: ${ALLOWED_USERS:-}
+      IMPORT_TOKEN: ${IMPORT_TOKEN:-}
+    volumes:
+      - ${DATA_PATH:-./data}:/data
+    restart: unless-stopped
