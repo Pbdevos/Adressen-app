@@ -360,7 +360,8 @@ def make_handler(config, database):
             content_type = mimetypes.guess_type(str(candidate))[0] or "application/octet-stream"
             if content_type.startswith("text/") or content_type in ("application/javascript", "application/manifest+json"):
                 content_type += "; charset=utf-8"
-            headers = {"Cache-Control": "no-cache" if candidate.name in ("index.html", "sw.js") else "public, max-age=3600"}
+            cache_control = "no-cache" if candidate.suffix in (".html", ".js", ".css", ".webmanifest") else "public, max-age=3600"
+            headers = {"Cache-Control": cache_control}
             if candidate.name == "sw.js":
                 headers["Service-Worker-Allowed"] = "/"
             self.send_bytes(200, candidate.read_bytes(), content_type, headers)

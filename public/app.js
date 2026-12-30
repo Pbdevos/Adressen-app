@@ -586,11 +586,11 @@ function bindEvents() {
 }
 
 async function init() {
-  const savedTheme = storageGet("adressen-theme");
-  const themes = ["licht", "donker", "ocean", "warm", "kerst"];
-  applyTheme(themes.includes(savedTheme) ? savedTheme : "licht");
-  bindEvents();
   try {
+    const savedTheme = storageGet("adressen-theme");
+    const themes = ["licht", "donker", "ocean", "warm", "kerst"];
+    applyTheme(themes.includes(savedTheme) ? savedTheme : "licht");
+    bindEvents();
     await loadSession();
     await refreshData();
   } catch (error) {
