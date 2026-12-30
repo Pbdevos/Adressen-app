@@ -181,7 +181,10 @@ class ApiTests(unittest.TestCase):
     def test_static_health_and_pwa_files(self):
         status, body, _ = self.request("GET", "/")
         self.assertEqual(status, 200)
-        self.assertIn("Adresboek", body.decode("utf-8"))
+        html = body.decode("utf-8")
+        self.assertIn("<h1>Adressen</h1>", html)
+        self.assertNotIn("<h2>Adresboek</h2>", html)
+        self.assertIn('id="address-list" class="address-list"', html)
         status, body, _ = self.request("GET", "/api/health")
         self.assertEqual(status, 200)
         self.assertEqual(json.loads(body), {"status": "ok"})

@@ -20,6 +20,20 @@ class UiV02Tests(unittest.TestCase):
         self.assertIsNotNone(match, selector)
         return match.group(1)
 
+    def assert_neutral_theme(self, theme):
+        block = self.css.split(f'[data-theme="{theme}"] {{', 1)[1].split("}", 1)[0]
+        variables = (
+            "bg", "surface", "surface-alt", "text", "muted", "primary",
+            "primary-hover", "on-primary", "accent", "border",
+            "tab-active-bg", "tab-active-text",
+        )
+        for variable in variables:
+            match = re.search(rf"--{variable}: (#[0-9a-f]{{6}})", block)
+            self.assertIsNotNone(match, variable)
+            color = match.group(1)[1:]
+            self.assertEqual(color[0:2], color[2:4], variable)
+            self.assertEqual(color[2:4], color[4:6], variable)
+
     def test_tabs_contain_only_addresses_cards_and_settings(self):
         nav = re.search(r'<nav class="tabs".*?</nav>', self.html, re.DOTALL).group(0)
         self.assertEqual(re.findall(r'data-view="([^"]+)"', nav), ["addresses", "cards", "settings"])
@@ -29,11 +43,14 @@ class UiV02Tests(unittest.TestCase):
         self.assertNotIn("Laatste activiteit", nav)
         self.assertNotIn("Import / export", nav)
 
-    def test_mobile_tabs_use_a_non_scrolling_flex_layout(self):
+    def test_mobile_tabs_use_a_full_width_non_scrolling_flex_layout(self):
         rule = self.css_rule(".tabs")
         self.assertIn("display: flex", rule)
+        self.assertIn("width: 100%", rule)
+        self.assertIn("max-width: none", rule)
         self.assertIn("overflow: visible", rule)
         self.assertNotIn("overflow-x: auto", rule)
+        self.assertIn("max-width: none", self.css_rule("main"))
         list_rule = self.css_rule(".tab-list")
         self.assertIn("display: grid", list_rule)
         self.assertIn("grid-template-columns: repeat(2, minmax(0, 1fr))", list_rule)
@@ -41,17 +58,19 @@ class UiV02Tests(unittest.TestCase):
         self.assertIn("width: 3.25rem", settings_rule)
         self.assertIn("min-height: 3rem", settings_rule)
 
-    def test_activity_is_a_collapsible_three_item_preview(self):
+    def test_activity_visibly_lists_the_three_most_recent_items(self):
         addresses = self.html.split('id="view-addresses"', 1)[1].split('id="view-cards"', 1)[0]
         self.assertLess(addresses.index('id="activity-panel"'), addresses.index('class="filters"'))
-        self.assertIn("<details", addresses)
-        self.assertIn('id="activity-preview"', addresses)
+        self.assertIn('<section id="activity-panel"', addresses)
+        self.assertNotIn("<details", addresses)
+        self.assertNotIn('id="activity-preview"', addresses)
         self.assertIn('id="activity-list"', addresses)
         self.assertNotIn('id="view-activity"', self.html)
         self.assertIn("state.activities.slice(0, 3)", self.js)
         self.assertIn('/api/activities?limit=3', self.js)
-        self.assertIn('preview.textContent = "geen updates"', self.js)
         self.assertIn('makeElement("p", "empty-state", "geen updates")', self.js)
+        self.assertIn('makeElement("p", "activity-meta"', self.js)
+        self.assertNotIn('addEventListener("toggle"', self.js)
 
     def test_settings_contain_theme_and_import_export(self):
         settings = self.html.split('id="view-settings"', 1)[1].split("</main>", 1)[0]
@@ -89,26 +108,30 @@ class UiV02Tests(unittest.TestCase):
         self.assertIn('<footer class="app-footer">Versie v0.4</footer>', self.html)
         self.assertIn('CACHE_NAME = "adressen-shell-v0.4"', self.sw)
 
-    def test_light_theme_matches_finhub(self):
+    def test_light_theme_is_neutral_with_a_black_active_tab(self):
         self.assertIn('<html lang="nl" data-theme="licht">', self.html)
         light = self.css.split('[data-theme="licht"] {', 1)[1].split("}", 1)[0]
-        for value in ("#f4f7fa", "#ffffff", "#111827", "#6b7280", "#dfe5ec", "#159fd4"):
+        self.assert_neutral_theme("licht")
+        for value in ("#f5f5f5", "#ffffff", "#eeeeee", "#111111", "#666666", "#d4d4d4"):
             self.assertIn(value, light)
-        self.assertIn("--primary: #111827", light)
+        self.assertIn("--primary: #111111", light)
         self.assertIn("--primary-hover: #000000", light)
-        self.assertIn("--tab-active-bg: #111827", light)
+        self.assertIn("--tab-active-bg: #000000", light)
+        for value in ("#159fd4", "#16a34a", "#3b82f6", "#34d399", "#ec4899"):
+            self.assertNotIn(value, light)
         self.assertIn('applyTheme(themes.includes(savedTheme) ? savedTheme : "licht")', self.js)
         self.assertNotIn("preferredTheme", self.js)
-        self.assertEqual(self.manifest["background_color"], "#f4f7fa")
-        self.assertEqual(self.manifest["theme_color"], "#f4f7fa")
+        self.assertEqual(self.manifest["background_color"], "#f5f5f5")
+        self.assertEqual(self.manifest["theme_color"], "#f5f5f5")
 
-    def test_dark_theme_matches_finhub(self):
+    def test_dark_theme_is_neutral_without_green_or_blue_accents(self):
         dark = self.css.split('[data-theme="donker"] {', 1)[1].split("}", 1)[0]
-        for value in ("#0b0f17", "#151b29", "#202a3c", "#edf1f8", "#8b94a7", "#2a3245", "#2a3348", "#45b7e8"):
+        self.assert_neutral_theme("donker")
+        for value in ("#0a0a0a", "#151515", "#242424", "#f5f5f5", "#a3a3a3", "#333333"):
             self.assertIn(value, dark)
-        self.assertIn("--tab-active-bg: #2a3245", dark)
-        self.assertNotIn("#1f1f1f", dark)
-        self.assertNotIn("#2b2b2b", dark)
+        self.assertIn("--tab-active-bg: #e5e5e5", dark)
+        for value in ("#3b82f6", "#45b7e8", "#34d399", "#16a34a", "#12384a"):
+            self.assertNotIn(value, dark)
 
     def test_christmas_theme_has_starry_sky_and_accessible_snowfall(self):
         self.assertIn('<option value="kerst">Kerst ❄</option>', self.html)
@@ -147,6 +170,27 @@ class UiV02Tests(unittest.TestCase):
         self.assertNotIn("+ Kaart ${currentYear}", self.js)
         self.assertRegex(self.css, r"\.address-title,\n\.year-badges,\n\.address-actions\s*\{\s*display: flex")
         self.assertIn("font-size: 0.75rem", self.css_rule(".year-badge"))
+
+    def test_addresses_use_one_compact_list_and_minimal_icon_actions(self):
+        self.assertIn('id="address-list" class="address-list"', self.html)
+        self.assertNotIn("address-grid", self.html + self.css)
+        self.assertNotIn("<h2>Adresboek</h2>", self.html)
+        self.assertIn("overflow: hidden", self.css_rule(".address-list"))
+        card = self.css_rule(".address-card")
+        self.assertIn("display: flex", card)
+        self.assertIn("border-bottom: 1px solid var(--border)", card)
+        self.assertNotIn("flex-direction: column", card)
+        action = self.css_rule(".address-action")
+        self.assertIn("width: 2rem", action)
+        self.assertIn("height: 2rem", action)
+        self.assertIn("background: transparent", action)
+        self.assertIn('actionButton("Bewerk", "✎", "edit-action"', self.js)
+        self.assertIn('actionButton("Kopieer", "⧉", "copy-action"', self.js)
+        self.assertIn('actionButton("Verwijder", "×", "delete-action"', self.js)
+        self.assertIn('button.setAttribute("aria-label", label)', self.js)
+        remove = self.js.split("async function removeAddress", 1)[1].split("async function runImport", 1)[0]
+        self.assertIn("window.confirm", remove)
+        self.assertLess(remove.index("window.confirm"), remove.index('method: "DELETE"'))
 
     def test_all_static_javascript_ids_exist(self):
         ids = set(re.findall(r'\bid="([^"]+)"', self.html))

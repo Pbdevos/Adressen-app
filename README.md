@@ -7,10 +7,10 @@ Een eenvoudige, Nederlandstalige PWA voor twee gebruikers om adressen van famili
 - Adressen met voornaam, achternaam, straat, huisnummer, postcode en plaats.
 - Verstuurde kerstkaarten per adres, getoond als een klein 🎄 met jaar. Vink in het tabblad Kerstkaarten aan welke kaarten je hebt verstuurd; het adresboek heeft filters voor verstuurd/niet verstuurd.
 - Zoeken en sorteren op naam en plaats.
-- Een uitvouwbaar activiteitenkader met standaard de laatste drie updates.
+- Een activiteitenkader met de drie meest recente updates.
 - Een compacte tabbalk die op mobiel zonder scrollen past.
 - Thema en import/export onder het instellingen-tandwiel.
-- Vijf aanpasbare thema's: Licht, Donker, Ocean, Warm en Kerst. Licht en Donker zijn afgestemd op de finHub-screenshots; Kerst heeft een blauwe sterrenhemel en vallende sneeuw.
+- Vijf aanpasbare thema's: Licht, Donker, Ocean, Warm en Kerst. Licht en Donker gebruiken neutrale grijstinten; Kerst heeft een blauwe sterrenhemel en vallende sneeuw.
 - Kopiëren van één adres of alle adressen als tekst.
 - Import van JSON, CSV, TSV en gelabelde tekst; export als JSON, CSV en tekst.
 - Installeerbare PWA met een offline shell. Adresgegevens zelf zijn alleen online beschikbaar omdat ze centraal op de NAS staan.
