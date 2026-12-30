@@ -110,12 +110,15 @@ Push naar main
   → tests op GitHub
   → nieuwe Docker-image op GHCR
   → controle op de NAS elke vijf minuten
+  → remote config-ID vergelijken met de draaiende container
   → SQLite-back-up bij een nieuwe image
   → TrueNAS app.redeploy: stoppen, nieuwste image ophalen en starten
-  → health check
+  → health check en nieuwe image-ID-controle
 ```
 
-Het NAS-script gebruikt uitsluitend de lokale `midclt`-API. GitHub heeft geen toegang tot je NAS nodig en er is geen self-hosted runner, API-sleutel of inkomende firewallpoort nodig.
+Het NAS-script gebruikt lokale `midclt`- en Docker-opdrachten en haalt via uitgaande HTTPS de publieke image-metadata op bij GHCR. Het vergelijkt de remote config-digest voor jouw CPU-architectuur rechtstreeks met de image-ID van de draaiende container, niet met de soms verouderde TrueNAS-vlag `image_updates_available`. Na de redeploy controleert het script de image-ID opnieuw.
+
+GitHub heeft geen toegang tot je NAS nodig en er is geen self-hosted runner, door jou beheerde API-sleutel of inkomende firewallpoort nodig. Bij een privé-GHCR-package moet je ook voor deze metadata-opvraging registry-authenticatie configureren.
 
 ### Eenmalig installeren op de NAS
 
@@ -144,13 +147,15 @@ Bewerk daarna in **TrueNAS → Data Protection → Periodic Tasks → Cron Jobs*
 /mnt/FamilyMedia/apps/adressen/config/update-truenas-app.sh >> /mnt/FamilyMedia/apps/adressen/data/truenas-update.log 2>&1
 ```
 
+Zet in dezelfde taak **Hide Standard Output** en **Hide Standard Error** **uit**. TrueNAS voegt anders zelf `> /dev/null` en `2> /dev/null` achter jouw commando toe. Die latere omleitungen overschrijven jouw logomleiding, waardoor het script wel kan draaien maar het logbestand leeg blijft.
+
 Schakel deze **nieuwe** taak in. Gebruik niet meer het oude `update-adressen.sh`. Controleer de uitvoer met:
 
 ```bash
 tail -n 50 /mnt/FamilyMedia/apps/adressen/data/truenas-update.log
 ```
 
-De NAS installeert de update tijdens de eerste vijfminutencontrole nadat de GitHub-workflow klaar is. Bij een ongewijzigde image maakt het script geen back-up en herstart het niets. Een mislukte back-up blokkeert de update; een mislukte redeploy of health check wordt als fout gelogd. De dagelijkse SQLite-back-up en TrueNAS-snapshots blijven nodig.
+De NAS installeert de update tijdens de eerste vijfminutencontrole nadat de GitHub-workflow klaar is. Bij een ongewijzigde image maakt het script geen back-up en herstart het niets. Een mislukte back-up blokkeert de update; een mislukte redeploy, health check of image-ID-controle na de redeploy wordt als fout gelogd. De dagelijkse SQLite-back-up en TrueNAS-snapshots blijven nodig.
 
 ## Terug naar een eerdere image
 
@@ -177,5 +182,5 @@ Controleer opnieuw de health check en Tailscale-URL. Deze migratie wijzigt zelf 
 - `AUTH_MODE=tailscale` en `ALLOWED_USERS` blijven actief.
 - Tailscale Funnel blijft uit.
 - Het oude `update-adressen.sh` wordt niet naast de custom app gebruikt.
-- Het nieuwe updatescript draait als root via de lokale TrueNAS API en heeft geen API-sleutel of inkomende netwerkpoort nodig.
+- Het nieuwe updatescript draait als root via de lokale TrueNAS API en heeft geen door jou beheerde API-sleutel of inkomende netwerkpoort nodig; uitgaande HTTPS naar GHCR is wel vereist.
 - Er staan geen echte adressen, e-mailadressen of tokens in Git.
