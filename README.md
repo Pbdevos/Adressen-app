@@ -14,7 +14,7 @@ Een eenvoudige, Nederlandstalige PWA voor twee gebruikers om adressen van famili
 - Vijf aanpasbare thema's: Licht, Donker, Ocean, Warm en Kerst. Licht en Donker gebruiken neutrale grijstinten; Kerst heeft een blauwe sterrenhemel en vallende sneeuw.
 - Kopiëren van één adres of alle adressen als tekst.
 - Import van JSON, CSV, TSV en gelabelde tekst; export als Excel (.xlsx) en tekst.
-- Installeerbare PWA met een offline shell. Adresgegevens zelf zijn alleen online beschikbaar omdat ze centraal op de NAS staan.
+- Installeerbare fullscreen-PWA met een offline shell. Adresgegevens zelf zijn alleen online beschikbaar omdat ze centraal op de NAS staan.
 - Versie **v1.2.0** onderin de app.
 
 De thema's gebruiken CSS-variabelen en zijn daarom eenvoudig aan te passen. De sneeuwanimatie wordt uitgeschakeld wanneer de gebruiker verminderde beweging heeft ingesteld.
