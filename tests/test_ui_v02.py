@@ -77,6 +77,21 @@ class UiV02Tests(unittest.TestCase):
         self.assertIn('makeElement("p", "empty-state", "geen updates")', self.js)
         self.assertIn('makeElement("p", "activity-meta"', self.js)
 
+    def test_activity_groups_show_profile_and_use_secondary_styling(self):
+        self.assertIn("Laatste updates", self.html)
+        self.assertIn('"user-avatar activity-avatar"', self.js)
+        self.assertIn('makeElement("strong", "activity-actor", actor)', self.js)
+        self.assertIn("const count = activity.count || 1", self.js)
+        self.assertIn("${count} updates · ${formatDate(activity.createdAt)}", self.js)
+        panel = self.css_rule(".activity-panel")
+        self.assertIn("background: transparent", panel)
+        self.assertIn("color-mix(in srgb, var(--surface) 42%, transparent)", panel)
+        self.assertIn("box-shadow: none", panel)
+        avatar = self.css_rule(".activity-avatar")
+        self.assertIn("width: 1.65rem", avatar)
+        self.assertIn("height: 1.65rem", avatar)
+        self.assertIn("border-radius: 50%", self.css_rule(".user-avatar"))
+
     def test_settings_contain_theme_and_import_export(self):
         settings = self.html.split('id="view-settings"', 1)[1].split("</main>", 1)[0]
         for element_id in ("theme-select", "copy-all", "download-xlsx", "download-text", "import-text", "run-import"):
