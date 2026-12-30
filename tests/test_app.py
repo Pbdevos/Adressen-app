@@ -107,11 +107,13 @@ class DatabaseTests(unittest.TestCase):
         self.assertEqual(created["christmasYears"], [2024])
         updated = self.database.set_christmas_year(created["id"], 2025, True, "Alex")
         self.assertEqual(updated["christmasYears"], [2024, 2025])
+        self.assertIn("als verstuurd gemarkeerd", self.database.list_activities()[0]["summary"])
         updated = self.database.set_christmas_year(created["id"], 2024, False, "Alex")
         self.assertEqual(updated["christmasYears"], [2025])
         activities = self.database.list_activities()
         self.assertEqual(activities[0]["action"], "christmas_card_removed")
         self.assertEqual(activities[0]["actor"], "Alex")
+        self.assertIn("Markering kerstkaart 2024", activities[0]["summary"])
         self.database.delete_address(created["id"], "Sam")
         with self.assertRaises(NotFoundError):
             self.database.get_address(created["id"])

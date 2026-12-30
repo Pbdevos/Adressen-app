@@ -208,14 +208,14 @@ class Database:
                     (address_id, year, now, actor[:150]),
                 )
                 action = "christmas_card_added"
-                summary = f"Kerstkaart {year} voor {display_name(address)} toegevoegd"
+                summary = f"Kerstkaart {year} voor {display_name(address)} als verstuurd gemarkeerd"
             else:
                 cursor = connection.execute(
                     "DELETE FROM christmas_cards WHERE address_id = ? AND year = ?",
                     (address_id, year),
                 )
                 action = "christmas_card_removed"
-                summary = f"Kerstkaart {year} voor {display_name(address)} verwijderd"
+                summary = f"Markering kerstkaart {year} voor {display_name(address)} verwijderd"
             if cursor.rowcount:
                 connection.execute("UPDATE addresses SET updated_at = ? WHERE id = ?", (now, address_id))
                 self.record_activity(connection, action, address_id, summary, actor, now)

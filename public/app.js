@@ -218,8 +218,8 @@ function filteredAddresses() {
       return false;
     }
     if (year && cardStatus !== "all") {
-      const received = (address.christmasYears || []).includes(year);
-      if (received !== (cardStatus === "with")) {
+      const sent = (address.christmasYears || []).includes(year);
+      if (sent !== (cardStatus === "with")) {
         return false;
       }
     }
@@ -243,7 +243,21 @@ function renderAddresses() {
   addresses.forEach(address => {
     const card = makeElement("article", "address-card");
     const heading = makeElement("div");
-    heading.append(makeElement("h3", "", fullName(address)));
+    const title = makeElement("div", "address-title");
+    title.append(makeElement("h3", "", fullName(address)));
+    const years = [...(address.christmasYears || [])].sort((a, b) => b - a);
+    if (years.length) {
+      const badges = makeElement("div", "year-badges");
+      years.forEach(year => {
+        const badge = makeElement("span", "year-badge", `🎄 ${year}`);
+        badge.title = `Kerstkaart verstuurd in ${year}`;
+        badge.setAttribute("role", "img");
+        badge.setAttribute("aria-label", badge.title);
+        badges.append(badge);
+      });
+      title.append(badges);
+    }
+    heading.append(title);
     const lines = addressLines(address);
     if (lines.length) {
       lines.forEach(line => heading.append(makeElement("p", "address-line", line)));
@@ -251,14 +265,6 @@ function renderAddresses() {
       heading.append(makeElement("p", "address-line", "Geen adresgegevens ingevuld"));
     }
     card.append(heading);
-    const badges = makeElement("div", "year-badges");
-    const years = [...(address.christmasYears || [])].sort((a, b) => a - b);
-    if (years.length) {
-      years.forEach(year => badges.append(makeElement("span", "year-badge", `🎄 ${year}`)));
-    } else {
-      badges.append(makeElement("span", "muted", "Nog geen kerstkaarten"));
-    }
-    card.append(badges);
     const actions = makeElement("div", "address-actions");
     actions.append(actionButton("Bewerk", "secondary small", () => openAddressDialog(address.id)));
     actions.append(actionButton("Kopieer", "secondary small", async () => {
@@ -269,9 +275,6 @@ function renderAddresses() {
         showToast(error.message, true);
       }
     }));
-    if (!years.includes(currentYear)) {
-      actions.append(actionButton(`+ Kaart ${currentYear}`, "secondary small", () => toggleYear(address.id, currentYear, true)));
-    }
     actions.append(actionButton("Verwijder", "danger small", () => removeAddress(address)));
     card.append(actions);
     list.append(card);
@@ -284,8 +287,8 @@ function renderCards() {
     state.cardYear = Number(select.value);
   }
   const year = state.cardYear;
-  const received = state.addresses.filter(address => (address.christmasYears || []).includes(year)).length;
-  byId("card-summary").textContent = `${received} van ${state.addresses.length} adressen hebben in ${year} een kerstkaart ontvangen.`;
+  const sent = state.addresses.filter(address => (address.christmasYears || []).includes(year)).length;
+  byId("card-summary").textContent = `Voor ${sent} van ${state.addresses.length} adressen is in ${year} een kerstkaart verstuurd.`;
   const list = byId("card-list");
   list.replaceChildren();
   if (!state.addresses.length) {
@@ -297,11 +300,11 @@ function renderCards() {
     const checkbox = makeElement("input");
     checkbox.type = "checkbox";
     checkbox.checked = (address.christmasYears || []).includes(year);
-    checkbox.setAttribute("aria-label", `Kerstkaart ${year} voor ${fullName(address)}`);
+    checkbox.setAttribute("aria-label", `Kerstkaart ${year} verstuurd voor ${fullName(address)}`);
     checkbox.addEventListener("change", async () => {
       checkbox.disabled = true;
       try {
-        await toggleYear(address.id, year, checkbox.checked, false);
+        await toggleYear(address.id, year, checkbox.checked);
       } catch (error) {
         checkbox.checked = !checkbox.checked;
         checkbox.disabled = false;
@@ -316,16 +319,12 @@ function renderCards() {
   });
 }
 
-async function toggleYear(addressId, year, present, refresh = true) {
+async function toggleYear(addressId, year, present) {
   const path = `/api/addresses/${addressId}/christmas-cards${present ? "" : `/${year}`}`;
   const options = present ? { method: "POST", body: { year } } : { method: "DELETE" };
   await api(path, options);
-  if (refresh) {
-    await refreshData();
-    showToast(`Kerstkaart ${year} ${present ? "toegevoegd" : "verwijderd"}.`);
-  } else {
-    await refreshData();
-  }
+  await refreshData();
+  showToast(present ? `Kerstkaart ${year} als verstuurd gemarkeerd.` : `Markering voor kerstkaart ${year} verwijderd.`);
 }
 
 function renderActivities() {
@@ -382,7 +381,6 @@ function openAddressDialog(addressId = null) {
     byId("house-number").value = address.houseNumber || "";
     byId("postal-code").value = address.postalCode || "";
     byId("city").value = address.city || "";
-    byId("christmas-years").value = (address.christmasYears || []).join(", ");
   }
   byId("address-dialog").showModal();
   setTimeout(() => byId("first-name").focus(), 0);
@@ -396,6 +394,7 @@ function closeAddressDialog() {
 async function saveAddress(event) {
   event.preventDefault();
   const button = byId("save-address");
+  const address = state.addresses.find(item => item.id === state.editingId);
   const payload = {
     firstName: byId("first-name").value,
     lastName: byId("last-name").value,
@@ -403,7 +402,7 @@ async function saveAddress(event) {
     houseNumber: byId("house-number").value,
     postalCode: byId("postal-code").value,
     city: byId("city").value,
-    christmasYears: byId("christmas-years").value
+    christmasYears: address?.christmasYears || []
   };
   button.disabled = true;
   try {
