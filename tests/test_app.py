@@ -1,3 +1,4 @@
+import io
 import json
 import sqlite3
 import tempfile
@@ -9,7 +10,7 @@ from urllib.request import Request, urlopen
 
 from server.app import Config, create_server
 from server.db import Database, NotFoundError
-from server.formats import addresses_to_csv, addresses_to_json, addresses_to_text, parse_import_text
+from server.formats import addresses_to_text, addresses_to_xlsx, parse_import_text
 from server.validation import normalize_address
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -77,7 +78,8 @@ class ValidationAndFormatTests(unittest.TestCase):
         self.assertEqual(normalized["category"], "familie")
         self.assertEqual(normalized["christmas_years"], [2024, 2025])
 
-    def test_csv_and_json_round_trip(self):
+    def test_xlsx_export_is_a_valid_zip_with_address_data(self):
+        import zipfile
         address = {
             "id": 2,
             "firstName": "Sam",
@@ -89,12 +91,20 @@ class ValidationAndFormatTests(unittest.TestCase):
             "category": "vrienden",
             "christmasYears": [2025, 2026],
         }
-        csv_entry = parse_import_text(addresses_to_csv([address]))[0]
-        self.assertEqual(normalize_address(csv_entry)["city"], "Utrecht")
-        self.assertEqual(normalize_address(csv_entry)["category"], "vrienden")
-        json_entry = parse_import_text(addresses_to_json([address]))[0]
-        self.assertEqual(normalize_address(json_entry)["id"], 2)
-        self.assertEqual(normalize_address(json_entry)["christmas_years"], [2025, 2026])
+        data = addresses_to_xlsx([address])
+        self.assertEqual(data[:2], b"PK")
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            names = set(archive.namelist())
+            self.assertIn("[Content_Types].xml", names)
+            self.assertIn("xl/workbook.xml", names)
+            self.assertIn("xl/worksheets/sheet1.xml", names)
+            sheet = archive.read("xl/worksheets/sheet1.xml").decode("utf-8")
+        self.assertIn("Sam", sheet)
+        self.assertIn("de Vries", sheet)
+        self.assertIn("Utrecht", sheet)
+        self.assertIn("2025;2026", sheet)
+        self.assertIn("Voornaam", sheet)
+        self.assertIn("Kerstkaartjaren", sheet)
 
 
 class DatabaseTests(unittest.TestCase):
@@ -231,7 +241,7 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(json.loads(body)["display"], "standalone")
         self.assertIn("Content-Security-Policy", headers)
-        for path in ("/app.js?v=1.0.2", "/styles.css?v=1.0.2", "/sw.js", "/manifest.webmanifest"):
+        for path in ("/app.js?v=1.1.0", "/styles.css?v=1.1.0", "/sw.js", "/manifest.webmanifest"):
             status, _, headers = self.request("GET", path)
             self.assertEqual(status, 200)
             self.assertEqual(headers["Cache-Control"], "no-cache")
@@ -280,11 +290,18 @@ class ApiTests(unittest.TestCase):
         )
         self.assertEqual(status, 200)
         self.assertEqual(json.loads(body)["created"], 1)
-        status, body, headers = self.request("GET", "/api/export?format=csv")
+        status, body, headers = self.request("GET", "/api/export?format=xlsx")
+        self.assertEqual(status, 200)
+        self.assertEqual(body[:2], b"PK")
+        self.assertIn("spreadsheetml", headers["Content-Type"])
+        self.assertIn("adressen.xlsx", headers["Content-Disposition"])
+        status, body, headers = self.request("GET", "/api/export?format=txt")
         self.assertEqual(status, 200)
         self.assertIn("Jan", body.decode("utf-8"))
         self.assertIn("familie", body.decode("utf-8"))
         self.assertIn("attachment", headers["Content-Disposition"])
+        status, error, _ = self.json_request("GET", "/api/export?format=csv")
+        self.assertEqual(status, 400)
         status, error, _ = self.json_request(
             "POST", "/api/addresses", {"firstName": "Alex"}, headers={"Origin": "https://evil.example"}
         )

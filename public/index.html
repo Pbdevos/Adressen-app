@@ -7,10 +7,10 @@
   <meta name="description" content="Een privé adresboek voor familie en vrienden, met kerstkaarten en activiteiten.">
   <title>Adressen</title>
   <link rel="manifest" href="/manifest.webmanifest">
-  <link rel="icon" href="/icon-192.png?v=1.0.2" type="image/png">
-  <link rel="apple-touch-icon" href="/icon-192.png?v=1.0.2">
-  <link rel="stylesheet" href="/styles.css?v=1.0.2">
-  <script defer src="/app.js?v=1.0.2"></script>
+  <link rel="icon" href="/icon-192.png?v=1.1.0" type="image/png">
+  <link rel="apple-touch-icon" href="/icon-192.png?v=1.1.0">
+  <link rel="stylesheet" href="/styles.css?v=1.1.0">
+  <script defer src="/app.js?v=1.1.0"></script>
 </head>
 <body>
   <div id="snowfall" class="snowfall" aria-hidden="true"></div>
@@ -137,11 +137,10 @@
       <div class="transfer-grid">
         <section class="panel">
           <h3>Alles kopiëren of downloaden</h3>
-          <p class="muted">De tekstkopie is ook weer te importeren. JSON bevat bovendien de adres-ID’s.</p>
+          <p class="muted">De tekstkopie is ook weer te importeren. De Excel-export opent direct in Excel of LibreOffice.</p>
           <div class="button-row">
             <button type="button" id="copy-all" class="secondary">Kopieer alles als tekst</button>
-            <button type="button" id="download-json" class="secondary">Download JSON</button>
-            <button type="button" id="download-csv" class="secondary">Download CSV</button>
+            <button type="button" id="download-xlsx" class="secondary">Download Excel</button>
             <button type="button" id="download-text" class="secondary">Download tekst</button>
           </div>
         </section>
@@ -165,7 +164,7 @@
     </section>
   </main>
 
-  <footer class="app-footer">Versie v1.0.2</footer>
+  <footer class="app-footer">Versie v1.1.0</footer>
 
   <dialog id="address-dialog" class="address-dialog">
     <form id="address-form">

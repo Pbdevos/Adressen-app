@@ -10,7 +10,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
 from .db import Database, NotFoundError
-from .formats import addresses_to_csv, addresses_to_json, addresses_to_text, parse_import_text
+from .formats import addresses_to_text, addresses_to_xlsx, parse_import_text
 from .validation import normalize_address, parse_years
 
 MAX_BODY_BYTES = 2_000_000
@@ -294,22 +294,18 @@ def make_handler(config, database):
             raise ApiError(405, "Methode niet toegestaan.")
 
         def handle_export(self, query):
-            export_format = query.get("format", ["json"])[0].lower()
+            export_format = query.get("format", ["xlsx"])[0].lower()
             addresses = database.list_addresses()
-            if export_format == "json":
-                body = addresses_to_json(addresses).encode("utf-8")
-                content_type = "application/json; charset=utf-8"
-                filename = "adressen.json"
-            elif export_format == "csv":
-                body = addresses_to_csv(addresses).encode("utf-8")
-                content_type = "text/csv; charset=utf-8"
-                filename = "adressen.csv"
+            if export_format == "xlsx":
+                body = addresses_to_xlsx(addresses)
+                content_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                filename = "adressen.xlsx"
             elif export_format in ("txt", "text"):
                 body = addresses_to_text(addresses).encode("utf-8")
                 content_type = "text/plain; charset=utf-8"
                 filename = "adressen.txt"
             else:
-                raise ApiError(400, "Exportformaat moet json, csv of txt zijn.")
+                raise ApiError(400, "Exportformaat moet xlsx of txt zijn.")
             self.send_bytes(200, body, content_type, {
                 "Content-Disposition": f'attachment; filename="{filename}"',
                 "Cache-Control": "no-store",

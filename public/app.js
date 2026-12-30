@@ -142,7 +142,8 @@ async function downloadExport(format) {
   const url = URL.createObjectURL(blob);
   const link = makeElement("a");
   link.href = url;
-  link.download = `adressen.${format === "text" ? "txt" : format}`;
+  const extensions = { xlsx: "xlsx", text: "txt" };
+  link.download = `adressen.${extensions[format] || format}`;
   document.body.append(link);
   link.click();
   link.remove();
@@ -565,7 +566,7 @@ function bindEvents() {
       showToast(error.message, true);
     }
   });
-  ["json", "csv", "text"].forEach(format => {
+  ["xlsx", "text"].forEach(format => {
     byId(`download-${format}`).addEventListener("click", () => {
       downloadExport(format).catch(error => showToast(error.message, true));
     });
