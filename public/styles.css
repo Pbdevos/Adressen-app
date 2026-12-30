@@ -772,10 +772,24 @@ main {
   width: 2.75rem;
   height: 2.75rem;
   border-radius: 50%;
-  background: var(--primary);
-  color: var(--on-primary);
+  background: #ec4899;
+  color: #ffffff;
   font-size: 1.15rem;
   font-weight: 750;
+}
+
+.user-avatar-peter {
+  background: #3b82f6;
+}
+
+.user-avatar-header {
+  width: 2rem;
+  height: 2rem;
+  font-size: 0.9rem;
+}
+
+.user-avatar[hidden] {
+  display: none;
 }
 
 .profile-field {

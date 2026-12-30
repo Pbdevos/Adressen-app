@@ -484,20 +484,25 @@ function renderUserProfile() {
   const name = local
     ? byId("user-name").value.trim() || "Lokale gebruiker"
     : state.session?.user?.name || "Onbekende gebruiker";
-  const connection = local ? "Lokaal" : "Tailscale";
-  byId("settings-current-user").textContent = `${name} · ${connection}`;
-  byId("settings-user-avatar").textContent = name.charAt(0).toLocaleUpperCase("nl") || "?";
+  const firstName = name.trim().split(/\s+/)[0].toLocaleLowerCase("nl");
+  const isPeter = firstName === "peter";
+  const initial = name.charAt(0).toLocaleUpperCase("nl") || "?";
+  [byId("current-user-avatar"), byId("settings-user-avatar")].forEach(avatar => {
+    avatar.textContent = initial;
+    avatar.classList.toggle("user-avatar-peter", isPeter);
+  });
+  byId("current-user").textContent = name;
+  byId("settings-current-user").textContent = name;
 }
 
 async function loadSession() {
   state.session = await api("/api/session");
   const local = state.session.authMode === "none";
   byId("local-user-label").hidden = !local;
+  byId("current-user-avatar").hidden = false;
   byId("current-user").hidden = local;
   if (local) {
     byId("user-name").value = storageGet("adressen-user") || "Lokale gebruiker";
-  } else {
-    byId("current-user").textContent = `${state.session.user.name} · Tailscale`;
   }
   renderUserProfile();
 }
