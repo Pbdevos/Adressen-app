@@ -40,13 +40,16 @@
 
   <main>
     <section id="view-addresses" class="view">
-      <section id="activity-panel" class="activity-panel" aria-labelledby="activity-heading">
-        <div class="activity-heading">
-          <h2 id="activity-heading">Laatste activiteit</h2>
-          <button type="button" id="refresh-activity" class="secondary small">Vernieuw</button>
+      <details id="activity-panel" class="activity-panel" aria-labelledby="activity-heading" open>
+        <summary class="activity-heading">
+          <span id="activity-heading">Laatste activiteit</span>
+          <span class="activity-chevron" aria-hidden="true">▾</span>
+        </summary>
+        <div class="activity-content">
+          <div id="activity-list" class="activity-list"></div>
+          <p id="activity-more" class="activity-more" hidden></p>
         </div>
-        <div id="activity-list" class="activity-list"></div>
-      </section>
+      </details>
 
       <div class="section-heading address-heading">
         <p id="address-count" class="muted"></p>
@@ -147,7 +150,7 @@
           <p class="muted">Plak JSON, CSV, TSV of tekst met labels zoals <strong>Voornaam:</strong> en <strong>Plaats:</strong>. Bestaande adressen worden bijgewerkt; kerstkaartjaren worden samengevoegd.</p>
           <label class="field">
             <span>Tekst om te importeren</span>
-            <textarea id="import-text" rows="12" placeholder="Voornaam: Jan&#10;Achternaam: Jansen&#10;Straat: Dorpsstraat&#10;Huisnummer: 12&#10;Postcode: 1234 AB&#10;Plaats: Amsterdam&#10;Kerstkaartjaren: 2025, 2026"></textarea>
+            <textarea id="import-text" rows="12" placeholder="Voornaam: Jan&#10;Achternaam: Jansen&#10;Straat: Dorpsstraat&#10;Huisnummer: 12&#10;Postcode: 1234 AB&#10;Plaats: Amsterdam&#10;Categorie: familie&#10;Kerstkaartjaren: 2025, 2026"></textarea>
           </label>
           <div class="button-row">
             <label class="file-button secondary">
@@ -162,7 +165,7 @@
     </section>
   </main>
 
-  <footer class="app-footer">Versie v0.4</footer>
+  <footer class="app-footer">Versie v1.0</footer>
 
   <dialog id="address-dialog" class="address-dialog">
     <form id="address-form">
@@ -195,6 +198,14 @@
         <label class="field">
           <span>Plaats</span>
           <input id="city" maxlength="100" autocomplete="address-level2">
+        </label>
+        <label class="field">
+          <span>Categorie</span>
+          <select id="category">
+            <option value="familie">Familie</option>
+            <option value="vrienden">Vrienden/collega's</option>
+            <option value="overig" selected>Overig</option>
+          </select>
         </label>
       </div>
       <p class="form-hint">Minimaal een voornaam of achternaam is nodig.</p>

@@ -12,6 +12,7 @@ LABELS = (
     ("house_number", "Huisnummer"),
     ("postal_code", "Postcode"),
     ("city", "Plaats"),
+    ("category", "Categorie"),
 )
 CSV_HEADERS = [label for _, label in LABELS] + ["Kerstkaartjaren"]
 

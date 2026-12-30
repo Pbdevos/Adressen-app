@@ -58,19 +58,24 @@ class UiV02Tests(unittest.TestCase):
         self.assertIn("width: 3.25rem", settings_rule)
         self.assertIn("min-height: 3rem", settings_rule)
 
-    def test_activity_visibly_lists_the_three_most_recent_items(self):
+    def test_activity_is_collapsible_and_counts_remaining_items(self):
         addresses = self.html.split('id="view-addresses"', 1)[1].split('id="view-cards"', 1)[0]
         self.assertLess(addresses.index('id="activity-panel"'), addresses.index('class="filters"'))
-        self.assertIn('<section id="activity-panel"', addresses)
-        self.assertNotIn("<details", addresses)
-        self.assertNotIn('id="activity-preview"', addresses)
+        self.assertIn('<details id="activity-panel"', addresses)
+        self.assertIn('<summary class="activity-heading">', addresses)
+        self.assertIn('class="activity-chevron"', addresses)
         self.assertIn('id="activity-list"', addresses)
+        self.assertIn('id="activity-more"', addresses)
+        self.assertNotIn("refresh-activity", self.html + self.js)
+        self.assertNotIn("Vernieuw", addresses)
         self.assertNotIn('id="view-activity"', self.html)
         self.assertIn("state.activities.slice(0, 3)", self.js)
         self.assertIn('/api/activities?limit=3', self.js)
+        self.assertIn("state.activityTotal = payload.total ?? payload.activities.length", self.js)
+        self.assertIn("state.activityTotal - activities.length", self.js)
+        self.assertIn("nog ${remaining} meer activiteiten...", self.js)
         self.assertIn('makeElement("p", "empty-state", "geen updates")', self.js)
         self.assertIn('makeElement("p", "activity-meta"', self.js)
-        self.assertNotIn('addEventListener("toggle"', self.js)
 
     def test_settings_contain_theme_and_import_export(self):
         settings = self.html.split('id="view-settings"', 1)[1].split("</main>", 1)[0]
@@ -105,8 +110,8 @@ class UiV02Tests(unittest.TestCase):
         self.assertIn("<h1>Adressen</h1>", header)
         self.assertIn("🦊", header)
         self.assertIn("Familie de Vos", header)
-        self.assertIn('<footer class="app-footer">Versie v0.4</footer>', self.html)
-        self.assertIn('CACHE_NAME = "adressen-shell-v0.4"', self.sw)
+        self.assertIn('<footer class="app-footer">Versie v1.0</footer>', self.html)
+        self.assertIn('CACHE_NAME = "adressen-shell-v1.0"', self.sw)
 
     def test_light_theme_is_neutral_with_a_black_active_tab(self):
         self.assertIn('<html lang="nl" data-theme="licht">', self.html)
@@ -191,6 +196,28 @@ class UiV02Tests(unittest.TestCase):
         remove = self.js.split("async function removeAddress", 1)[1].split("async function runImport", 1)[0]
         self.assertIn("window.confirm", remove)
         self.assertLess(remove.index("window.confirm"), remove.index('method: "DELETE"'))
+
+    def test_mobile_address_actions_stay_next_to_the_name(self):
+        tablet = self.css.split("@media (max-width: 800px)", 1)[1].split("@media (max-width: 520px)", 1)[0]
+        mobile = self.css.split("@media (max-width: 520px)", 1)[1].split("@media (prefers-reduced-motion: reduce)", 1)[0]
+        self.assertRegex(tablet, r"\.address-title\s*\{[^}]*flex: 1 1 0;[^}]*min-width: 0;")
+        self.assertRegex(tablet, r"\.address-actions\s*\{[^}]*margin-left: auto;")
+        self.assertRegex(mobile, r"\.address-card h3\s*\{[^}]*font-size: 0\.9rem;")
+        self.assertRegex(mobile, r"\.address-actions\s*\{[^}]*gap: 0\.1rem;")
+
+    def test_categories_have_form_choices_and_colored_dots(self):
+        for value, label in (("familie", "Familie"), ("vrienden", "Vrienden/collega's"), ("overig", "Overig")):
+            self.assertIn(f'<option value="{value}"', self.html)
+            self.assertIn(label, self.html)
+        self.assertIn('id="category"', self.html)
+        self.assertIn('byId("category").value = CATEGORIES[address?.category] ? address.category : "overig"', self.js)
+        self.assertIn("category: byId(\"category\").value", self.js)
+        self.assertIn("const dot = makeElement(\"span\", `category-dot category-${category}`)", self.js)
+        self.assertIn('dot.setAttribute("aria-label", `Categorie: ${CATEGORIES[category]}`)', self.js)
+        self.assertIn("#3b82f6", self.css_rule(".category-familie"))
+        self.assertIn("#22c55e", self.css_rule(".category-vrienden"))
+        self.assertIn("#9ca3af", self.css_rule(".category-overig"))
+        self.assertIn('`Categorie: ${address.category || "overig"}`', self.js)
 
     def test_all_static_javascript_ids_exist(self):
         ids = set(re.findall(r'\bid="([^"]+)"', self.html))

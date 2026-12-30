@@ -14,6 +14,7 @@ CREATE TABLE IF NOT EXISTS addresses (
     house_number TEXT NOT NULL DEFAULT '',
     postal_code TEXT NOT NULL DEFAULT '',
     city TEXT NOT NULL DEFAULT '',
+    category TEXT NOT NULL DEFAULT 'overig',
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );
@@ -70,6 +71,13 @@ class Database:
         with self.connection() as connection:
             connection.execute("PRAGMA journal_mode = WAL")
             connection.executescript(SCHEMA)
+            columns = {
+                row["name"] for row in connection.execute("PRAGMA table_info(addresses)").fetchall()
+            }
+            if "category" not in columns:
+                connection.execute(
+                    "ALTER TABLE addresses ADD COLUMN category TEXT NOT NULL DEFAULT 'overig'"
+                )
 
     def years_for(self, connection, address_id):
         rows = connection.execute(
@@ -87,6 +95,7 @@ class Database:
             "houseNumber": row["house_number"],
             "postalCode": row["postal_code"],
             "city": row["city"],
+            "category": row["category"],
             "christmasYears": years,
             "createdAt": row["created_at"],
             "updatedAt": row["updated_at"],
@@ -119,7 +128,7 @@ class Database:
             addresses = [
                 address for address in addresses
                 if needle in " ".join(str(address.get(key, "")) for key in (
-                    "firstName", "lastName", "street", "houseNumber", "postalCode", "city"
+                    "firstName", "lastName", "street", "houseNumber", "postalCode", "city", "category"
                 )).casefold()
             ]
         if year is not None and card_status != "all":
@@ -139,12 +148,12 @@ class Database:
         cursor = connection.execute(
             """
             INSERT INTO addresses(
-                first_name, last_name, street, house_number, postal_code, city, created_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                first_name, last_name, street, house_number, postal_code, city, category, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 data["first_name"], data["last_name"], data["street"], data["house_number"],
-                data["postal_code"], data["city"], created_at, created_at,
+                data["postal_code"], data["city"], data["category"], created_at, created_at,
             ),
         )
         address_id = cursor.lastrowid
@@ -161,12 +170,12 @@ class Database:
         connection.execute(
             """
             UPDATE addresses
-            SET first_name = ?, last_name = ?, street = ?, house_number = ?, postal_code = ?, city = ?, updated_at = ?
+            SET first_name = ?, last_name = ?, street = ?, house_number = ?, postal_code = ?, city = ?, category = ?, updated_at = ?
             WHERE id = ?
             """,
             (
                 data["first_name"], data["last_name"], data["street"], data["house_number"],
-                data["postal_code"], data["city"], updated_at, address_id,
+                data["postal_code"], data["city"], data["category"], updated_at, address_id,
             ),
         )
         connection.execute("DELETE FROM christmas_cards WHERE address_id = ?", (address_id,))
@@ -239,6 +248,11 @@ class Database:
             }
             for row in rows
         ]
+
+    def count_activities(self):
+        with self.connection() as connection:
+            row = connection.execute("SELECT COUNT(*) AS total FROM activities").fetchone()
+        return row["total"]
 
     def find_import_match(self, connection, data):
         if data.get("id"):

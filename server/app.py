@@ -223,7 +223,10 @@ def make_handler(config, database):
                     limit = int(query.get("limit", ["30"])[0])
                 except ValueError as error:
                     raise ApiError(400, "Limit moet een getal zijn.") from error
-                self.send_json(200, {"activities": database.list_activities(limit)})
+                self.send_json(200, {
+                    "activities": database.list_activities(limit),
+                    "total": database.count_activities(),
+                })
                 return
             if parts == ["api", "export"] and self.command == "GET":
                 self.handle_export(query)

@@ -5,16 +5,17 @@ Een eenvoudige, Nederlandstalige PWA voor twee gebruikers om adressen van famili
 ## Functionaliteit
 
 - Adressen met voornaam, achternaam, straat, huisnummer, postcode en plaats.
+- Categorieën Familie (blauw), Vrienden/collega's (groen) en Overig (grijs), herkenbaar aan een stip bij de naam.
 - Verstuurde kerstkaarten per adres, getoond als een klein 🎄 met jaar. Vink in het tabblad Kerstkaarten aan welke kaarten je hebt verstuurd; het adresboek heeft filters voor verstuurd/niet verstuurd.
 - Zoeken en sorteren op naam en plaats.
-- Een activiteitenkader met de drie meest recente updates.
+- Een inklapbaar activiteitenkader met de drie meest recente updates en een teller voor overige activiteiten.
 - Een compacte tabbalk die op mobiel zonder scrollen past.
 - Thema en import/export onder het instellingen-tandwiel.
 - Vijf aanpasbare thema's: Licht, Donker, Ocean, Warm en Kerst. Licht en Donker gebruiken neutrale grijstinten; Kerst heeft een blauwe sterrenhemel en vallende sneeuw.
 - Kopiëren van één adres of alle adressen als tekst.
 - Import van JSON, CSV, TSV en gelabelde tekst; export als JSON, CSV en tekst.
 - Installeerbare PWA met een offline shell. Adresgegevens zelf zijn alleen online beschikbaar omdat ze centraal op de NAS staan.
-- Versie **v0.4** onderin de app.
+- Versie **v1.0** onderin de app.
 
 De thema's gebruiken CSS-variabelen en zijn daarom eenvoudig aan te passen. De sneeuwanimatie wordt uitgeschakeld wanneer de gebruiker verminderde beweging heeft ingesteld.
 
@@ -41,12 +42,15 @@ Straat: Dorpsstraat
 Huisnummer: 12
 Postcode: 1234 AB
 Plaats: Amsterdam
+Categorie: familie
 Kerstkaartjaren: 2024, 2025
 ```
 
-Meerdere adressen scheid je met een lege regel. CSV/TSV kan Nederlandse of Engelse kolommen hebben, zoals `voornaam`, `achternaam`, `straat`, `huisnummer`, `postcode`, `plaats` en `kerstkaartjaren`, of de camelCase-velden uit de JSON-export.
+Meerdere adressen scheid je met een lege regel. CSV/TSV kan Nederlandse of Engelse kolommen hebben, zoals `voornaam`, `achternaam`, `straat`, `huisnummer`, `postcode`, `plaats`, `categorie` en `kerstkaartjaren`, of de camelCase-velden uit de JSON-export.
 
 Bij import wordt een bestaand adres herkend aan de combinatie van naam en adresgegevens. Een JSON-export kan ook via het adres-ID bijwerken. Bestaande kerstkaartjaren blijven behouden en nieuwe jaren worden samengevoegd. Import verwijdert geen adressen. Alle regels worden eerst gevalideerd; bij een fout wordt niets geïmporteerd.
+
+De categorie is optioneel en kan `familie`, `vrienden` of `overig` zijn. Zonder categorie wordt `overig` gebruikt.
 
 De kerstkaartjaren geven aan in welke jaren je een kaart hebt verstuurd. Je wijzigt deze markeringen in het tabblad Kerstkaarten, niet in het adresformulier.
 
