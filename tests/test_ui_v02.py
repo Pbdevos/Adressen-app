@@ -61,6 +61,25 @@ class UiV02Tests(unittest.TestCase):
         self.assertNotIn('id="theme-select"', header)
         self.assertNotIn('id="view-transfer"', self.html)
 
+    def test_settings_profile_has_avatar_and_session_details(self):
+        settings = self.html.split('id="view-settings"', 1)[1].split("</main>", 1)[0]
+        profile = settings.split('class="panel settings-panel profile-panel"', 1)[1].split("</section>", 1)[0]
+        self.assertIn("Profiel", profile)
+        self.assertIn("Actief als", profile)
+        self.assertIn('id="settings-user-avatar"', profile)
+        self.assertIn('class="user-avatar"', profile)
+        self.assertIn('aria-hidden="true"', profile)
+        self.assertIn('id="settings-current-user"', profile)
+        self.assertLess(settings.index('id="settings-current-user"'), settings.index('id="theme-select"'))
+        avatar = self.css_rule(".user-avatar")
+        self.assertIn("width: 2.75rem", avatar)
+        self.assertIn("height: 2.75rem", avatar)
+        self.assertIn("border-radius: 50%", avatar)
+        self.assertIn("function renderUserProfile()", self.js)
+        self.assertIn('const connection = local ? "Lokaal" : "Tailscale";', self.js)
+        self.assertIn('byId("settings-current-user").textContent = `${name} · ${connection}`;', self.js)
+        self.assertIn('byId("settings-user-avatar").textContent = name.charAt(0)', self.js)
+
     def test_brand_has_no_image_and_footer_has_version(self):
         header = re.search(r"<header.*?</header>", self.html, re.DOTALL).group(0)
         self.assertNotIn("<img", header)
