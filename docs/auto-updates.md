@@ -1,5 +1,7 @@
 # Automatische updates op TrueNAS
 
+> Dit script is alleen voor de eerdere Docker Compose-installatie. Na de migratie naar een [TrueNAS custom app](truenas-custom-app.md) moet de vijfminuten-cronjob voor dit script uitblijven, zodat de oude container niet naast de custom app wordt gestart.
+
 De updateworkflow is:
 
 1. Een wijziging wordt getest en na goedkeuring naar `main` op GitHub gebracht.

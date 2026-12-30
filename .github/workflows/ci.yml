@@ -29,3 +29,9 @@ jobs:
           node --check public/sw.js
       - name: Check update script syntax
         run: bash -n scripts/update-adressen.sh
+      - name: Build Docker image
+        run: docker build --tag adressen-app:ci .
+      - name: Validate Compose files
+        run: |
+          docker compose -f compose.yaml config --quiet
+          docker compose -f truenas/compose.yaml config --quiet
