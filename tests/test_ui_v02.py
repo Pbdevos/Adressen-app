@@ -69,7 +69,7 @@ class UiV02Tests(unittest.TestCase):
         self.assertIn("margin-left: auto", rule.group(1))
         self.assertNotIn("width: 50%", desktop)
         self.assertNotIn("max-width: 42rem", desktop)
-        self.assertIn("padding: 0 1.5rem 0.75rem", self.css_rule(".tabs"))
+        self.assertIn("padding: 0 1.5rem 0.6rem", self.css_rule(".tabs"))
 
     def test_desktop_content_is_constrained_to_about_two_thirds_width(self):
         desktop = self.css.split("@media (min-width: 801px)", 1)[1].split("@media (max-width: 800px)", 1)[0]
@@ -170,7 +170,7 @@ class UiV02Tests(unittest.TestCase):
         rule = self.css_rule(".settings-panel")
         self.assertIn("width: 100%", rule)
         self.assertIn("max-width: none", rule)
-        self.assertIn("margin-bottom: 1.5rem", rule)
+        self.assertIn("margin-bottom: 1rem", rule)
         settings = self.html.split('id="view-settings"', 1)[1].split("</main>", 1)[0]
         self.assertLess(settings.index('class="panel settings-panel profile-panel"'), settings.index("<h3>Thema</h3>"))
         self.assertLess(settings.index("<h3>Thema</h3>"), settings.index('class="transfer-grid"'))
@@ -213,14 +213,14 @@ class UiV02Tests(unittest.TestCase):
         self.assertIn("<h1>Adressen</h1>", header)
         self.assertIn("🦊", header)
         self.assertIn("Familie de Vos", header)
-        self.assertIn('<footer class="app-footer">Versie v1.3.3</footer>', self.html)
-        self.assertIn('CACHE_NAME = "adressen-shell-v1.3.3"', self.sw)
+        self.assertIn('<footer class="app-footer">Versie v1.3.4</footer>', self.html)
+        self.assertIn('CACHE_NAME = "adressen-shell-v1.3.4"', self.sw)
 
     def test_shell_assets_are_versioned_and_init_errors_are_caught(self):
-        self.assertIn('href="/styles.css?v=1.3.3"', self.html)
-        self.assertIn('src="/app.js?v=1.3.3"', self.html)
-        self.assertIn('"/styles.css?v=1.3.3"', self.sw)
-        self.assertIn('"/app.js?v=1.3.3"', self.sw)
+        self.assertIn('href="/styles.css?v=1.3.4"', self.html)
+        self.assertIn('src="/app.js?v=1.3.4"', self.html)
+        self.assertIn('"/styles.css?v=1.3.4"', self.sw)
+        self.assertIn('"/app.js?v=1.3.4"', self.sw)
         self.assertIn(
             'async function init() {\n  try {\n    const savedTheme = storageGet("adressen-theme");',
             self.js,
@@ -239,7 +239,7 @@ class UiV02Tests(unittest.TestCase):
         )
         colors = {
             "licht": "#f5f5f5",
-            "donker": "#090e17",
+            "donker": "#0d1420",
             "ocean": "#eef5fa",
             "warm": "#faf5ee",
             "kerst": "#071d38",
@@ -256,12 +256,12 @@ class UiV02Tests(unittest.TestCase):
         self.assertIn("outline: 3px solid var(--primary)", self.css)
 
     def test_pwa_icons_are_versioned_and_match_their_dimensions(self):
-        self.assertIn('<link rel="icon" href="/icon-192.png?v=1.3.3" type="image/png">', self.html)
-        self.assertIn('<link rel="apple-touch-icon" href="/icon-192.png?v=1.3.3">', self.html)
+        self.assertIn('<link rel="icon" href="/icon-192.png?v=1.3.4" type="image/png">', self.html)
+        self.assertIn('<link rel="apple-touch-icon" href="/icon-192.png?v=1.3.4">', self.html)
         purposes = set()
         for icon in self.manifest["icons"]:
             src = icon["src"]
-            self.assertTrue(src.endswith("?v=1.3.3"))
+            self.assertTrue(src.endswith("?v=1.3.4"))
             path = ROOT / "public" / src.split("?", 1)[0].lstrip("/")
             data = path.read_bytes()
             self.assertEqual(data[:8], b"\x89PNG\r\n\x1a\n")
@@ -290,9 +290,9 @@ class UiV02Tests(unittest.TestCase):
 
     def test_dark_theme_has_a_subtle_blue_tint(self):
         dark = self.css.split('[data-theme="donker"] {', 1)[1].split("}", 1)[0]
-        for value in ("#090e17", "#111a26", "#182333", "#edf3fa", "#9aa9bb", "#2b3b4f"):
+        for value in ("#0d1420", "#111a26", "#182333", "#edf3fa", "#9aa9bb", "#2b3b4f"):
             self.assertIn(value, dark)
-        self.assertIn("--tab-active-bg: #dce8f5", dark)
+        self.assertIn("--tab-active-bg: #bfd0e2", dark)
         for variable in ("bg", "surface", "surface-alt", "text", "muted", "primary", "accent", "border"):
             match = re.search(rf"--{variable}: (#[0-9a-f]{{6}})", dark)
             self.assertIsNotNone(match, variable)
@@ -301,6 +301,18 @@ class UiV02Tests(unittest.TestCase):
             self.assertGreater(blue, red, variable)
             self.assertGreaterEqual(blue, green, variable)
         self.assertIn("--panel-glow: rgba(96, 165, 250, 0.08)", dark)
+
+    def test_refinement_softens_lines_radii_and_vertical_spacing(self):
+        self.assertIn("--panel-border: color-mix(in srgb, var(--border) 65%, transparent)", self.css)
+        self.assertIn("--divider: color-mix(in srgb, var(--border) 55%, transparent)", self.css)
+        self.assertIn("border: 1px solid var(--panel-border)", self.css_rule(".filters"))
+        self.assertIn("border-bottom: 1px solid var(--divider)", self.css_rule(".address-card"))
+        self.assertIn("border-radius: 0.8rem", self.css_rule(".filters"))
+        self.assertIn("border-radius: 0.75rem", self.css_rule("button"))
+        self.assertIn("margin-bottom: 1rem", self.css_rule(".filters"))
+        self.assertIn("margin-bottom: 1rem", self.css_rule(".settings-panel"))
+        self.assertIn(".panel {\n  padding: 1rem 1.25rem;\n}", self.css)
+        self.assertIn("padding: 0.45rem 0.75rem", self.css_rule(".search-field input"))
 
     def test_panels_have_a_subtle_top_centered_gradient_in_every_theme(self):
         gradient = "--panel-gradient: radial-gradient(ellipse 120% 100% at 50% 0%, var(--panel-glow) 0%, transparent 72%);"
@@ -381,7 +393,7 @@ class UiV02Tests(unittest.TestCase):
         self.assertNotIn('id="card-category-filter"', self.html + self.js)
         self.assertIn('id="card-list" class="card-list address-list"', cards)
         person = self.css_rule(".card-person")
-        self.assertIn("border-bottom: 1px solid var(--border)", person)
+        self.assertIn("border-bottom: 1px solid var(--divider)", person)
         self.assertIn("background: transparent", person)
         self.assertIn("border-bottom: 0", self.css_rule(".card-person:last-child"))
         category_filter = self.js.split("function renderCardCategoryFilter()", 1)[1].split("function filteredAddresses", 1)[0]
@@ -418,7 +430,7 @@ class UiV02Tests(unittest.TestCase):
         self.assertIn("display: flex", rule)
         self.assertIn("justify-content: space-between", rule)
         self.assertIn("background: var(--surface)", rule)
-        self.assertIn("border: 1px solid var(--border)", rule)
+        self.assertIn("border: 1px solid var(--panel-border)", rule)
         render = self.js.split("function renderAddresses()", 1)[1].split("function renderCards()", 1)[0]
         self.assertIn("const total = state.addresses.length", render)
         self.assertIn('${total === 1 ? "adres" : "adressen"} totaal', render)
@@ -448,13 +460,13 @@ class UiV02Tests(unittest.TestCase):
         self.assertIn("overflow: hidden", self.css_rule(".address-list"))
         card = self.css_rule(".address-card")
         self.assertIn("display: flex", card)
-        self.assertIn("border-bottom: 1px solid var(--border)", card)
+        self.assertIn("border-bottom: 1px solid var(--divider)", card)
         self.assertNotIn("flex-direction: column", card)
         action = self.css_rule(".address-action")
         self.assertIn("width: 2.25rem", action)
         self.assertIn("height: 2.25rem", action)
         self.assertIn("border: 1px solid var(--border)", action)
-        self.assertIn("border-radius: 0.45rem", action)
+        self.assertIn("border-radius: 0.35rem", action)
         self.assertIn("background: var(--surface)", action)
         self.assertIn('actionButton("Bewerk", "edit", "edit-action"', self.js)
         self.assertIn('actionButton("Kopieer", "copy", "copy-action"', self.js)
