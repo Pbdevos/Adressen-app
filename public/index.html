@@ -7,10 +7,10 @@
   <meta name="description" content="Een privé adresboek voor familie en vrienden, met kerstkaarten en activiteiten.">
   <title>Adressen</title>
   <link rel="manifest" href="/manifest.webmanifest">
-  <link rel="icon" href="/icon-192.png?v=1.2.0" type="image/png">
-  <link rel="apple-touch-icon" href="/icon-192.png?v=1.2.0">
-  <link rel="stylesheet" href="/styles.css?v=1.2.0">
-  <script defer src="/app.js?v=1.2.0"></script>
+  <link rel="icon" href="/icon-192.png?v=1.3.0" type="image/png">
+  <link rel="apple-touch-icon" href="/icon-192.png?v=1.3.0">
+  <link rel="stylesheet" href="/styles.css?v=1.3.0">
+  <script defer src="/app.js?v=1.3.0"></script>
 </head>
 <body>
   <div id="snowfall" class="snowfall" aria-hidden="true"></div>
@@ -48,7 +48,7 @@
         </summary>
         <div class="activity-content">
           <div id="activity-list" class="activity-list"></div>
-          <p id="activity-more" class="activity-more" hidden></p>
+          <button type="button" id="activity-more" class="activity-more" hidden></button>
         </div>
       </details>
 
@@ -61,16 +61,15 @@
           <span>Zoeken</span>
           <input id="search" type="search" placeholder="Naam, straat, postcode of plaats" autocomplete="off">
         </label>
-        <label class="field">
-          <span>Jaar</span>
-          <select id="year-filter"></select>
-        </label>
-        <label class="field">
+        <div class="field">
           <span>Kerstkaart</span>
-          <select id="card-filter">
-            <option value="all">Alle adressen</option>
-            <option value="with">Wel verstuurd</option>
-            <option value="without">Niet verstuurd</option>
+          <button type="button" id="card-toggle" class="filter-toggle" aria-pressed="false"></button>
+        </div>
+        <label class="field">
+          <span>Sorteer op</span>
+          <select id="sort-filter">
+            <option value="lastName">Achternaam (A-Z)</option>
+            <option value="firstName">Voornaam (A-Z)</option>
           </select>
         </label>
       </div>
@@ -87,12 +86,10 @@
           <span>Jaar</span>
           <select id="card-year"></select>
         </label>
-        <label class="field">
+        <div class="field">
           <span>Categorie</span>
-          <select id="card-category-filter">
-            <option value="all">Alle categorieën</option>
-          </select>
-        </label>
+          <div id="card-category-buttons" class="category-buttons" role="group" aria-label="Categorie"></div>
+        </div>
       </div>
       <p id="card-summary" class="summary-banner"></p>
       <div id="card-list" class="card-list address-list"></div>
@@ -125,12 +122,6 @@
         </label>
       </section>
 
-      <div class="section-heading settings-subheading">
-        <div>
-          <h2>Import / export</h2>
-          <p class="muted">Kopieer adresgegevens als tekst of maak een back-up.</p>
-        </div>
-      </div>
       <div class="transfer-grid">
         <section class="panel">
           <h3>Alles kopiëren of downloaden</h3>
@@ -141,27 +132,32 @@
             <button type="button" id="download-text" class="secondary">Download tekst</button>
           </div>
         </section>
-        <section class="panel">
-          <h3>Adressen plakken</h3>
-          <p class="muted">Plak JSON, CSV, TSV of tekst met labels zoals <strong>Voornaam:</strong> en <strong>Plaats:</strong>. Bestaande adressen worden bijgewerkt; kerstkaartjaren worden samengevoegd.</p>
-          <label class="field">
-            <span>Tekst om te importeren</span>
-            <textarea id="import-text" rows="12" placeholder="Voornaam: Jan&#10;Achternaam: Jansen&#10;Straat: Dorpsstraat&#10;Huisnummer: 12&#10;Postcode: 1234 AB&#10;Plaats: Amsterdam&#10;Categorie: familie&#10;Kerstkaartjaren: 2025, 2026"></textarea>
-          </label>
-          <div class="button-row">
-            <label class="file-button secondary">
-              Kies een bestand
-              <input id="import-file" type="file" accept=".json,.csv,.txt,text/plain,text/csv,application/json" hidden>
+        <details id="import-panel" class="panel import-panel">
+          <summary class="import-summary">
+            <span class="import-title">Adressen plakken</span>
+            <span class="import-chevron" aria-hidden="true">▾</span>
+          </summary>
+          <div class="import-content">
+            <p class="muted">Plak JSON, CSV, TSV of tekst met labels zoals <strong>Voornaam:</strong> en <strong>Plaats:</strong>. Bestaande adressen worden bijgewerkt; kerstkaartjaren worden samengevoegd.</p>
+            <label class="field">
+              <span>Tekst om te importeren</span>
+              <textarea id="import-text" rows="12" placeholder="Voornaam: Jan&#10;Achternaam: Jansen&#10;Straat: Dorpsstraat&#10;Huisnummer: 12&#10;Postcode: 1234 AB&#10;Plaats: Amsterdam&#10;Categorie: familie&#10;Kerstkaartjaren: 2025, 2026"></textarea>
             </label>
-            <button type="button" id="run-import" class="primary">Importeer geplakte tekst</button>
+            <div class="button-row">
+              <label class="file-button secondary">
+                Kies een bestand
+                <input id="import-file" type="file" accept=".json,.csv,.txt,text/plain,text/csv,application/json" hidden>
+              </label>
+              <button type="button" id="run-import" class="primary">Importeer geplakte tekst</button>
+            </div>
+            <p id="import-result" class="import-result" aria-live="polite"></p>
           </div>
-          <p id="import-result" class="import-result" aria-live="polite"></p>
-        </section>
+        </details>
       </div>
     </section>
   </main>
 
-  <footer class="app-footer">Versie v1.2.0</footer>
+  <footer class="app-footer">Versie v1.3.0</footer>
 
   <dialog id="address-dialog" class="address-dialog">
     <form id="address-form">
