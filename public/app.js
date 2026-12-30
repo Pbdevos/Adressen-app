@@ -212,6 +212,27 @@ function renderYearFilters() {
   }
 }
 
+function renderCardCategoryFilter() {
+  const select = byId("card-category-filter");
+  const previous = select.value || "all";
+  const present = new Set(state.addresses.map(address => (
+    CATEGORIES[address.category] ? address.category : "overig"
+  )));
+  select.replaceChildren();
+  const all = makeElement("option", "", "Alle categorieën");
+  all.value = "all";
+  select.append(all);
+  Object.entries(CATEGORIES).forEach(([value, label]) => {
+    if (!present.has(value)) {
+      return;
+    }
+    const option = makeElement("option", "", label);
+    option.value = value;
+    select.append(option);
+  });
+  select.value = previous === "all" || present.has(previous) ? previous : "all";
+}
+
 function filteredAddresses() {
   const query = byId("search").value.trim().toLocaleLowerCase("nl");
   const yearValue = byId("year-filter").value;
@@ -235,12 +256,19 @@ function filteredAddresses() {
   });
 }
 
+const ACTION_ICONS = {
+  edit: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 20h4L19 9a2.83 2.83 0 0 0-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/></svg>',
+  copy: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="8" y="8" width="12" height="12" rx="1.5"/><path d="M16 8V4H4v12h4"/></svg>',
+  delete: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 6 12 12M18 6 6 18"/></svg>'
+};
+
 function actionButton(label, icon, className, handler) {
   const button = makeElement("button", `address-action ${className}`);
   button.type = "button";
   button.title = label;
   button.setAttribute("aria-label", label);
-  const glyph = makeElement("span", "action-icon", icon);
+  const glyph = makeElement("span", "action-icon");
+  glyph.innerHTML = ACTION_ICONS[icon];
   glyph.setAttribute("aria-hidden", "true");
   button.append(glyph);
   button.addEventListener("click", handler);
@@ -286,8 +314,8 @@ function renderAddresses() {
     const actions = makeElement("div", "address-actions");
     actions.setAttribute("role", "group");
     actions.setAttribute("aria-label", `Acties voor ${fullName(address)}`);
-    actions.append(actionButton("Bewerk", "✎", "edit-action", () => openAddressDialog(address.id)));
-    actions.append(actionButton("Kopieer", "⧉", "copy-action", async () => {
+    actions.append(actionButton("Bewerk", "edit", "edit-action", () => openAddressDialog(address.id)));
+    actions.append(actionButton("Kopieer", "copy", "copy-action", async () => {
       try {
         await copyText(addressToText(address));
         showToast("Adres gekopieerd.");
@@ -295,7 +323,7 @@ function renderAddresses() {
         showToast(error.message, true);
       }
     }));
-    actions.append(actionButton("Verwijder", "×", "delete-action", () => removeAddress(address)));
+    actions.append(actionButton("Verwijder", "delete", "delete-action", () => removeAddress(address)));
     card.append(actions);
     list.append(card);
   });
@@ -307,15 +335,24 @@ function renderCards() {
     state.cardYear = Number(select.value);
   }
   const year = state.cardYear;
-  const sent = state.addresses.filter(address => (address.christmasYears || []).includes(year)).length;
-  byId("card-summary").textContent = `Voor ${sent} van ${state.addresses.length} adressen is in ${year} een kerstkaart verstuurd.`;
+  const category = byId("card-category-filter").value;
+  const addresses = state.addresses.filter(address => {
+    const addressCategory = CATEGORIES[address.category] ? address.category : "overig";
+    return category === "all" || addressCategory === category;
+  });
+  const sent = addresses.filter(address => (address.christmasYears || []).includes(year)).length;
+  byId("card-summary").textContent = `Voor ${sent} van ${addresses.length} adressen is in ${year} een kerstkaart verstuurd.`;
   const list = byId("card-list");
   list.replaceChildren();
   if (!state.addresses.length) {
     list.append(makeElement("p", "empty-state", "Voeg eerst een adres toe."));
     return;
   }
-  state.addresses.forEach(address => {
+  if (!addresses.length) {
+    list.append(makeElement("p", "empty-state", "Geen adressen in deze categorie."));
+    return;
+  }
+  addresses.forEach(address => {
     const label = makeElement("label", "card-person");
     const checkbox = makeElement("input");
     checkbox.type = "checkbox";
@@ -367,6 +404,8 @@ function renderActivities() {
       "user-avatar activity-avatar",
       actor.charAt(0).toLocaleUpperCase("nl") || "?"
     );
+    const firstName = actor.trim().split(/[\s@]+/)[0].toLocaleLowerCase("nl");
+    avatar.classList.toggle("user-avatar-peter", firstName === "peter");
     avatar.setAttribute("aria-hidden", "true");
     const body = makeElement("div", "activity-body");
     const summary = makeElement("p", "activity-summary");
@@ -389,6 +428,7 @@ async function loadAddresses() {
   const payload = await api("/api/addresses");
   state.addresses = payload.addresses;
   renderYearFilters();
+  renderCardCategoryFilter();
   renderAddresses();
   if (state.view === "cards") {
     renderCards();
@@ -502,7 +542,7 @@ function renderUserProfile() {
   const name = local
     ? byId("user-name").value.trim() || "Lokale gebruiker"
     : state.session?.user?.name || "Onbekende gebruiker";
-  const firstName = name.trim().split(/\s+/)[0].toLocaleLowerCase("nl");
+  const firstName = name.trim().split(/[\s@]+/)[0].toLocaleLowerCase("nl");
   const isPeter = firstName === "peter";
   const initial = name.charAt(0).toLocaleUpperCase("nl") || "?";
   [byId("current-user-avatar"), byId("settings-user-avatar")].forEach(avatar => {
@@ -511,6 +551,10 @@ function renderUserProfile() {
   });
   byId("current-user").textContent = name;
   byId("settings-current-user").textContent = name;
+  const login = local ? "" : state.session?.user?.login || "";
+  const loginElement = byId("settings-user-login");
+  loginElement.textContent = login ? `Tailscale: ${login}` : "";
+  loginElement.hidden = !login;
 }
 
 async function loadSession() {
@@ -581,6 +625,7 @@ function bindEvents() {
     byId(id).addEventListener("change", renderAddresses);
   });
   byId("card-year").addEventListener("change", renderCards);
+  byId("card-category-filter").addEventListener("change", renderCards);
   byId("copy-all").addEventListener("click", async () => {
     try {
       await copyText(allAddressesToText());

@@ -82,27 +82,23 @@
     </section>
 
     <section id="view-cards" class="view" hidden>
-      <div class="section-heading">
-        <div>
-          <h2>Kerstkaarten</h2>
-          <p class="muted">Vink per adres aan in welke jaren jij een kerstkaart hebt verstuurd.</p>
-        </div>
+      <div class="card-filters" aria-label="Kerstkaartfilters">
         <label class="field year-picker">
           <span>Jaar</span>
           <select id="card-year"></select>
         </label>
+        <label class="field">
+          <span>Categorie</span>
+          <select id="card-category-filter">
+            <option value="all">Alle categorieën</option>
+          </select>
+        </label>
       </div>
       <p id="card-summary" class="summary-banner"></p>
-      <div id="card-list" class="card-list"></div>
+      <div id="card-list" class="card-list address-list"></div>
     </section>
 
     <section id="view-settings" class="view" hidden>
-      <div class="section-heading">
-        <div>
-          <h2>Instellingen</h2>
-          <p class="muted">Pas de weergave aan en beheer je adresgegevens.</p>
-        </div>
-      </div>
       <section class="panel settings-panel profile-panel" aria-labelledby="profile-heading">
         <h3 id="profile-heading">Profiel</h3>
         <div class="profile-row">
@@ -110,13 +106,13 @@
           <div class="profile-field">
             <span>Actief als</span>
             <p id="settings-current-user" class="profile-value">Geen gebruikersgegevens</p>
+            <p id="settings-user-login" class="profile-login" hidden></p>
           </div>
         </div>
       </section>
 
       <section class="panel settings-panel">
         <h3>Thema</h3>
-        <p class="muted">Licht en Donker gebruiken neutrale grijstinten. Kerst voegt een blauwe sterrenhemel en vallende sneeuw toe.</p>
         <label class="field theme-control">
           <span>Kleurthema</span>
           <select id="theme-select" aria-label="Kleurthema">
