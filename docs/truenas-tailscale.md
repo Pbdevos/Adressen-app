@@ -1,5 +1,7 @@
 # TrueNAS SCALE en Tailscale
 
+> **Custom app via TrueNAS Apps:** volg voor de nieuwe installatie en migratie [Adressen-app als TrueNAS custom app](truenas-custom-app.md). Onderstaande handleiding beschrijft de eerdere Docker Compose-installatie en blijft beschikbaar als terugvaloptie.
+
 ## Architectuur
 
 De bedoelde route is:

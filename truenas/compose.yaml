@@ -1,0 +1,14 @@
+services:
+  adressen:
+    image: ghcr.io/pbdevos/adressen-app:latest
+    network_mode: host
+    environment:
+      HOST: 127.0.0.1
+      PORT: "8765"
+      DATABASE_PATH: /data/adressen.db
+      AUTH_MODE: tailscale
+      ALLOWED_USERS: "jij@example.com,partner@example.com"
+      IMPORT_TOKEN: ""
+    volumes:
+      - /mnt/FamilyMedia/apps/adressen/data:/data
+    restart: unless-stopped

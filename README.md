@@ -58,16 +58,20 @@ De kerstkaartjaren geven aan in welke jaren je een kaart hebt verstuurd. Je wijz
 
 ## TrueNAS SCALE en Tailscale
 
-Zie [TrueNAS en Tailscale installeren](docs/truenas-tailscale.md) voor de dataset, Docker-image, loopback-binding, Tailscale Serve en toegangsbeperking voor jou en je partner. De belangrijkste beveiliging is:
+Zie [Adressen-app als TrueNAS custom app](docs/truenas-custom-app.md) voor installatie via **Apps → Install via YAML**, migratie van de bestaande Compose-installatie en behoud van de dataset en Tailscale-URL. De custom app verschijnt tussen de andere apps in TrueNAS en gebruikt dezelfde beveiliging:
 
 - de app luistert op `127.0.0.1:8765`;
 - Tailscale Serve maakt de HTTPS-verbinding binnen je tailnet;
 - `AUTH_MODE=tailscale` controleert de identiteitsheaders en `ALLOWED_USERS`;
-- Tailscale Funnel en publieke ingress blijven uit.
+- Tailscale Funnel, publieke ingress en gepubliceerde containerpoorten blijven uit.
 
-## Automatische updates
+De [oorspronkelijke Compose- en Tailscale-handleiding](docs/truenas-tailscale.md) blijft beschikbaar als terugvaloptie.
 
-Zie [Automatische updates op TrueNAS](docs/auto-updates.md) voor het updatescript, de vijfminuten-cronjob, back-ups, health checks en rollback. De workflow is: wijzig en test hier, keur de push naar `main` goed, en laat de NAS de nieuwe versie vervolgens automatisch installeren.
+## Updates op TrueNAS
+
+Voor de custom app publiceer je handmatig een nieuwe Docker-image via **Actions → Publish Docker image** en werk je daarna de app in TrueNAS bij. Zie de [custom-apphandleiding](docs/truenas-custom-app.md).
+
+De eerdere Compose-installatie kan nog [Automatische updates op TrueNAS](docs/auto-updates.md) gebruiken met een updatescript, vijfminuten-cronjob, back-ups, health checks en rollback. Gebruik dat script niet naast de custom app.
 
 ## Import vanuit een agent
 
@@ -80,6 +84,9 @@ PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -v
 bash -n scripts/update-adressen.sh
 node --check public/app.js
 node --check public/sw.js
+docker compose -f compose.yaml config --quiet
+docker compose -f truenas/compose.yaml config --quiet
+docker build --tag adressen-app:ci .
 ```
 
 ## Belangrijke bestanden
@@ -88,5 +95,7 @@ node --check public/sw.js
 - `server/db.py`: SQLite-opslag en activiteitenlog.
 - `server/formats.py`: import- en exportformaten.
 - `public/`: PWA, thema's en gebruikersinterface.
-- `compose.yaml`: productiedeployment met hostnetwerk en een `/data`-volume.
-- `scripts/update-adressen.sh`: gecontroleerde updates met back-up, health check en rollback.
+- `compose.yaml`: eerdere Compose-deployment met hostnetwerk en een `/data`-volume, ook bruikbaar voor rollback.
+- `truenas/compose.yaml`: custom-appdeployment voor TrueNAS Apps met dezelfde datamap en Tailscale-beveiliging.
+- `.github/workflows/publish-docker.yml`: handmatige publicatie van de Docker-image naar GHCR.
+- `scripts/update-adressen.sh`: gecontroleerde updates voor de eerdere Compose-installatie.
