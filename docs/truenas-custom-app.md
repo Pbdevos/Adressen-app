@@ -71,9 +71,10 @@ De dataset moet schrijfbaar zijn voor UID/GID `568:568`, zoals bij de bestaande 
 3. Kopieer de inhoud van [`truenas/compose.yaml`](../truenas/compose.yaml) naar de YAML-editor.
 4. Vervang `jij@example.com,partner@example.com` door de exacte Tailscale-login-e-mailadressen van jou en je partner.
 5. Controleer dat het hostpad `/mnt/FamilyMedia/apps/adressen/data` overeenkomt met jouw bestaande datamap.
-6. Laat `IMPORT_TOKEN` leeg tenzij je bewust een aparte importtoken wilt gebruiken.
-7. Voeg geen poorten toe en wijzig `HOST` niet naar `0.0.0.0`.
-8. Installeer en start de app.
+6. Vervang bij `VAPID_SUBJECT` het voorbeeldadres door jouw e-mailadres voor de pushdiensten.
+7. Laat `IMPORT_TOKEN` leeg tenzij je bewust een aparte importtoken wilt gebruiken.
+8. Voeg geen poorten toe en wijzig `HOST` niet naar `0.0.0.0`.
+9. Installeer en start de app.
 
 De YAML mount dezelfde datamap als de oude installatie. Er hoeft geen database gekopieerd of geïmporteerd te worden.
 

@@ -1,14 +1,14 @@
-const CACHE_NAME = "adressen-shell-v1.3.4";
+const CACHE_NAME = "adressen-shell-v1.4.0";
 const SHELL = [
   "/",
   "/index.html",
-  "/styles.css?v=1.3.4",
-  "/app.js?v=1.3.4",
+  "/styles.css?v=1.4.0",
+  "/app.js?v=1.4.0",
   "/manifest.webmanifest",
-  "/icon-192.png?v=1.3.4",
-  "/icon-512.png?v=1.3.4",
-  "/icon-maskable-192.png?v=1.3.4",
-  "/icon-maskable-512.png?v=1.3.4"
+  "/icon-192.png?v=1.4.0",
+  "/icon-512.png?v=1.4.0",
+  "/icon-maskable-192.png?v=1.4.0",
+  "/icon-maskable-512.png?v=1.4.0"
 ];
 
 self.addEventListener("install", event => {
@@ -24,6 +24,45 @@ self.addEventListener("activate", event => {
     caches.keys()
       .then(keys => Promise.all(keys.filter(key => key !== CACHE_NAME).map(key => caches.delete(key))))
       .then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener("push", event => {
+  let payload = {};
+  if (event.data) {
+    try {
+      const parsed = event.data.json();
+      payload = parsed && typeof parsed === "object" ? parsed : { body: String(parsed) };
+    } catch {
+      payload = { body: event.data.text() };
+    }
+  }
+  event.waitUntil(self.registration.showNotification(payload.title || "Adressen", {
+    body: payload.body || "Test pushbericht",
+    icon: payload.icon || "/icon-192.png",
+    badge: "/icon-maskable-192.png",
+    tag: payload.tag || "adressen-debug",
+    data: payload.data || { url: "/" },
+  }));
+});
+
+self.addEventListener("notificationclick", event => {
+  event.notification.close();
+  let requested;
+  try {
+    requested = new URL(event.notification.data?.url || "/", self.location.origin);
+  } catch {
+    requested = new URL("/", self.location.origin);
+  }
+  const target = requested.origin === self.location.origin ? requested.href : `${self.location.origin}/`;
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(clients => {
+      const client = clients.find(candidate => new URL(candidate.url).origin === self.location.origin);
+      if (client) {
+        return client.navigate(target).then(() => client.focus());
+      }
+      return self.clients.openWindow(target);
+    })
   );
 });
 

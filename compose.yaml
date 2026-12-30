@@ -11,6 +11,7 @@ services:
       AUTH_MODE: tailscale
       ALLOWED_USERS: ${ALLOWED_USERS:-}
       IMPORT_TOKEN: ${IMPORT_TOKEN:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-mailto:admin@example.com}
     volumes:
       - ${DATA_PATH:-./data}:/data
     restart: unless-stopped

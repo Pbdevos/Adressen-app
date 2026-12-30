@@ -9,6 +9,7 @@ services:
       AUTH_MODE: tailscale
       ALLOWED_USERS: "jij@example.com,partner@example.com"
       IMPORT_TOKEN: ""
+      VAPID_SUBJECT: "mailto:jij@example.com"
     volumes:
       - /mnt/FamilyMedia/apps/adressen/data:/data
     restart: unless-stopped

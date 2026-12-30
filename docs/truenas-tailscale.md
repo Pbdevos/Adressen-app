@@ -35,9 +35,10 @@ Vul minimaal in:
 ```text
 DATA_PATH=/mnt/tank/adressen
 ALLOWED_USERS=jij@example.com,partner@example.com
+VAPID_SUBJECT=mailto:jij@example.com
 ```
 
-Gebruik de exacte Tailscale-login-e-mails van jullie accounts. `ALLOWED_USERS` is een extra controle bovenop de Tailscale ACL's. Laat `IMPORT_TOKEN` leeg tenzij een externe agent echt alleen importtoegang nodig heeft; bewaar een eventuele token in een secretmanager en niet in Git of in een chatbericht.
+Gebruik de exacte Tailscale-login-e-mails van jullie accounts. `ALLOWED_USERS` is een extra controle bovenop de Tailscale ACL's. Laat `IMPORT_TOKEN` leeg tenzij een externe agent echt alleen importtoegang nodig heeft; bewaar een eventuele token in een secretmanager en niet in Git of in een chatbericht. `VAPID_SUBJECT` is het contactadres voor de pushdiensten; de bijbehorende sleutels maakt de app zelf in de database, dus neem de datamap op in de back-up.
 
 Bouw en start via Docker op de NAS:
 
