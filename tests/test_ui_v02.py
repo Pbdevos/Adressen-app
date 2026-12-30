@@ -213,26 +213,55 @@ class UiV02Tests(unittest.TestCase):
         self.assertIn("<h1>Adressen</h1>", header)
         self.assertIn("🦊", header)
         self.assertIn("Familie de Vos", header)
-        self.assertIn('<footer class="app-footer">Versie v1.3.1</footer>', self.html)
-        self.assertIn('CACHE_NAME = "adressen-shell-v1.3.1"', self.sw)
+        self.assertIn('<footer class="app-footer">Versie v1.3.2</footer>', self.html)
+        self.assertIn('CACHE_NAME = "adressen-shell-v1.3.2"', self.sw)
 
     def test_shell_assets_are_versioned_and_init_errors_are_caught(self):
-        self.assertIn('href="/styles.css?v=1.3.1"', self.html)
-        self.assertIn('src="/app.js?v=1.3.1"', self.html)
-        self.assertIn('"/styles.css?v=1.3.1"', self.sw)
-        self.assertIn('"/app.js?v=1.3.1"', self.sw)
+        self.assertIn('href="/styles.css?v=1.3.2"', self.html)
+        self.assertIn('src="/app.js?v=1.3.2"', self.html)
+        self.assertIn('"/styles.css?v=1.3.2"', self.sw)
+        self.assertIn('"/app.js?v=1.3.2"', self.sw)
         self.assertIn(
             'async function init() {\n  try {\n    const savedTheme = storageGet("adressen-theme");',
             self.js,
         )
 
+    def test_mobile_safe_area_uses_the_active_theme_background(self):
+        self.assertIn('content="width=device-width, initial-scale=1, viewport-fit=cover"', self.html)
+        self.assertIn("background: var(--bg)", self.css_rule("html"))
+        self.assertIn(
+            "padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)",
+            self.css_rule("body"),
+        )
+        self.assertIn(
+            "bottom: calc(1.25rem + env(safe-area-inset-bottom))",
+            self.css_rule(".toast"),
+        )
+        colors = {
+            "licht": "#f5f5f5",
+            "donker": "#090e17",
+            "ocean": "#eef5fa",
+            "warm": "#faf5ee",
+            "kerst": "#071d38",
+        }
+        for theme, color in colors.items():
+            block = self.css.split(f'[data-theme="{theme}"] {{', 1)[1].split("}", 1)[0]
+            self.assertIn(f"--bg: {color};", block)
+            self.assertIn(f'{theme}: "{color}"', self.js)
+
+    def test_native_tap_highlight_is_disabled_but_css_feedback_remains(self):
+        self.assertIn("-webkit-tap-highlight-color: transparent", self.css_rule("*"))
+        self.assertIn("transform: translateY(0)", self.css_rule("button:active:not(:disabled)"))
+        self.assertIn("button:focus-visible", self.css)
+        self.assertIn("outline: 3px solid var(--primary)", self.css)
+
     def test_pwa_icons_are_versioned_and_match_their_dimensions(self):
-        self.assertIn('<link rel="icon" href="/icon-192.png?v=1.3.1" type="image/png">', self.html)
-        self.assertIn('<link rel="apple-touch-icon" href="/icon-192.png?v=1.3.1">', self.html)
+        self.assertIn('<link rel="icon" href="/icon-192.png?v=1.3.2" type="image/png">', self.html)
+        self.assertIn('<link rel="apple-touch-icon" href="/icon-192.png?v=1.3.2">', self.html)
         purposes = set()
         for icon in self.manifest["icons"]:
             src = icon["src"]
-            self.assertTrue(src.endswith("?v=1.3.1"))
+            self.assertTrue(src.endswith("?v=1.3.2"))
             path = ROOT / "public" / src.split("?", 1)[0].lstrip("/")
             data = path.read_bytes()
             self.assertEqual(data[:8], b"\x89PNG\r\n\x1a\n")
