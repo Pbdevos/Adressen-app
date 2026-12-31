@@ -80,16 +80,19 @@ class UiV02Tests(unittest.TestCase):
         self.assertIn("max-width: none", self.css_rule(".app-header"))
         self.assertIn("max-width: none", self.css_rule(".tabs"))
 
-    def test_addresses_can_be_sorted_by_first_or_last_name(self):
+    def test_addresses_can_be_sorted_with_separate_name_buttons(self):
         addresses = self.html.split('id="view-addresses"', 1)[1].split('id="view-cards"', 1)[0]
-        self.assertIn('id="sort-filter"', addresses)
-        self.assertIn('<option value="lastName">Achternaam (A-Z)</option>', addresses)
-        self.assertIn('<option value="firstName">Voornaam (A-Z)</option>', addresses)
+        self.assertIn('class="sort-buttons"', addresses)
+        self.assertIn('data-sort="firstName"', addresses)
+        self.assertIn('data-sort="lastName"', addresses)
+        self.assertLess(addresses.index('data-sort="firstName"'), addresses.index('data-sort="lastName"'))
+        self.assertNotIn('id="sort-filter"', addresses)
         filtered = self.js.split("function filteredAddresses()", 1)[1].split("const ACTION_ICONS", 1)[0]
-        self.assertIn('const sortBy = byId("sort-filter").value;', filtered)
+        self.assertIn("const sortBy = state.sortBy;", filtered)
         self.assertIn('const first = sortBy === "firstName" ? "firstName" : "lastName";', filtered)
         self.assertIn('localeCompare(b[first] || "", "nl")', filtered)
-        self.assertIn('["search", "sort-filter"]', self.js)
+        self.assertIn('document.querySelectorAll(".sort-button")', self.js)
+        self.assertIn("state.sortBy = button.dataset.sort;", self.js)
 
     def test_activity_is_collapsible_and_counts_remaining_items(self):
         addresses = self.html.split('id="view-addresses"', 1)[1].split('id="view-cards"', 1)[0]
@@ -106,6 +109,7 @@ class UiV02Tests(unittest.TestCase):
         self.assertIn("const limit = state.activitiesExpanded ? 100 : 3;", self.js)
         self.assertIn("`/api/activities?limit=${limit}`", self.js)
         self.assertIn("state.activityTotal = payload.total ?? payload.activities.length", self.js)
+        self.assertIn('byId("activity-heading").textContent = `Laatste updates (${state.activityTotal})`;', self.js)
         self.assertIn("state.activityTotal - activities.length", self.js)
         self.assertIn("nog ${remaining} meer activiteiten...", self.js)
         self.assertIn('makeElement("p", "empty-state", "geen updates")', self.js)
@@ -141,12 +145,16 @@ class UiV02Tests(unittest.TestCase):
         self.assertIn("color-mix(in srgb, var(--surface) 42%, transparent)", panel)
         self.assertIn("box-shadow: none", panel)
         avatar = self.css_rule(".activity-avatar")
-        self.assertIn("width: 1.65rem", avatar)
-        self.assertIn("height: 1.65rem", avatar)
+        self.assertIn("width: 1.4rem", avatar)
+        self.assertIn("height: 1.4rem", avatar)
         self.assertIn("border-radius: 50%", self.css_rule(".user-avatar"))
         activities = self.js.split("function renderActivities()", 1)[1].split("async function loadAddresses", 1)[0]
         self.assertIn('avatar.classList.toggle("user-avatar-peter", firstName === "peter")', activities)
         self.assertIn("background: #3b82f6", self.css_rule(".user-avatar-peter"))
+
+    def test_collapsible_chevrons_are_larger(self):
+        self.assertIn("font-size: 1.35rem", self.css_rule(".activity-chevron"))
+        self.assertIn("font-size: 1.35rem", self.css_rule(".import-chevron"))
 
     def test_settings_contain_theme_and_import_export(self):
         settings = self.html.split('id="view-settings"', 1)[1].split("</main>", 1)[0]
@@ -367,20 +375,28 @@ class UiV02Tests(unittest.TestCase):
 
     def test_christmas_cards_are_sent_and_only_marked_in_cards_tab(self):
         self.assertIn('id="card-toggle"', self.html)
-        self.assertIn('class="filter-toggle"', self.html)
+        self.assertIn('class="filter-toggle card-toggle"', self.html)
+        self.assertIn('id="card-filter-year"', self.html)
+        self.assertIn("🎄", self.html)
         self.assertIn('aria-pressed="false"', self.html)
         self.assertNotIn('id="year-filter"', self.html)
         self.assertNotIn('id="card-filter"', self.html)
-        self.assertIn('byId("card-toggle").textContent = `Kaart gestuurd kerst ${currentYear}`;', self.js)
         self.assertIn("state.cardFilterActive = !state.cardFilterActive;", self.js)
-        self.assertIn('byId("card-toggle").setAttribute("aria-pressed", String(state.cardFilterActive));', self.js)
+        self.assertIn('toggle.setAttribute("aria-pressed", String(state.cardFilterActive));', self.js)
+        self.assertIn('byId("card-filter-year").addEventListener("change", changeCardYear);', self.js)
         filtered = self.js.split("function filteredAddresses()", 1)[1].split("const ACTION_ICONS", 1)[0]
-        self.assertIn("if (state.cardFilterActive && !(address.christmasYears || []).includes(currentYear))", filtered)
-        toggle = self.css_rule(".filter-toggle")
-        self.assertIn("min-height: 2.45rem", toggle)
-        pressed = self.css_rule('.filter-toggle[aria-pressed="true"]')
-        self.assertIn("background: var(--primary)", pressed)
-        self.assertIn("color: var(--on-primary)", pressed)
+        self.assertIn("if (state.cardFilterActive && !(address.christmasYears || []).includes(state.cardYear))", filtered)
+        toggle = self.css_rule(".card-toggle")
+        self.assertIn("width: 2rem", toggle)
+        self.assertIn("min-height: 2rem", toggle)
+        self.assertRegex(self.css, r"\.filter-toggle,\n\.sort-button\s*\{[^}]*border-radius: 999px")
+        pressed = re.search(
+            r'\.filter-toggle\[aria-pressed="true"\],\n\.sort-button\[aria-pressed="true"\]\s*\{([^}]*)\}',
+            self.css,
+        )
+        self.assertIsNotNone(pressed)
+        self.assertIn("background: var(--primary)", pressed.group(1))
+        self.assertIn("color: var(--on-primary)", pressed.group(1))
         self.assertNotIn("in welke jaren jij een kerstkaart hebt verstuurd", self.html)
         self.assertNotIn('id="christmas-years"', self.html)
         self.assertNotIn("een kerstkaart ontvangen", self.html + self.js)
@@ -421,6 +437,10 @@ class UiV02Tests(unittest.TestCase):
         self.assertIn("--cat: #22c55e", self.css_rule('.category-button[data-category="vrienden"]'))
         self.assertIn("--cat: #9ca3af", self.css_rule('.category-button[data-category="overig"]'))
         self.assertIn("background: var(--cat)", self.css_rule(".category-button.active"))
+        category_button = self.css_rule(".category-button")
+        self.assertIn("border-radius: 999px", category_button)
+        self.assertIn("font-size: 0.75rem", category_button)
+        self.assertIn("min-height: 1.9rem", category_button)
 
     def test_card_years_run_through_2040(self):
         available = self.js.split("function availableYears()", 1)[1].split("function fillYearSelect", 1)[0]

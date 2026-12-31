@@ -5,6 +5,7 @@ import tempfile
 import threading
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
@@ -142,6 +143,82 @@ class DatabaseTests(unittest.TestCase):
         with self.assertRaises(NotFoundError):
             self.database.get_address(created["id"])
         self.assertEqual(self.database.list_activities()[0]["action"], "deleted")
+
+    def test_accidental_card_toggle_is_hidden_from_new_and_existing_activities(self):
+        data = dict(self.address)
+        data["christmas_years"] = []
+        with patch("server.db.utc_now", return_value="2026-04-10T09:00:00Z"):
+            created = self.database.create_address(data, "Sam")
+        with patch(
+            "server.db.utc_now",
+            side_effect=["2026-04-10T09:01:00Z", "2026-04-10T09:02:00Z"],
+        ):
+            self.database.set_christmas_year(created["id"], 2025, True, "Sam")
+            self.database.set_christmas_year(created["id"], 2025, False, "Sam")
+        self.assertEqual(
+            [activity["action"] for activity in self.database.list_activities()],
+            ["created"],
+        )
+        self.assertEqual(self.database.count_activities(), 1)
+
+        with self.database.connection() as connection:
+            self.database.record_activity(
+                connection,
+                "christmas_card_added",
+                created["id"],
+                "Kerstkaart 2024 voor Jan Jansen als verstuurd gemarkeerd",
+                "Sam",
+                "2026-04-10T10:00:00Z",
+            )
+            self.database.record_activity(
+                connection,
+                "christmas_card_removed",
+                created["id"],
+                "Markering kerstkaart 2024 voor Jan Jansen verwijderd",
+                "Sam",
+                "2026-04-10T10:01:00Z",
+            )
+        self.assertEqual(
+            [activity["action"] for activity in self.database.list_activities()],
+            ["created"],
+        )
+        self.assertEqual(self.database.count_activities(), 1)
+
+    def test_card_reversal_filter_respects_time_and_actor(self):
+        with self.database.connection() as connection:
+            for action, summary, actor, created_at in (
+                (
+                    "christmas_card_added",
+                    "Kerstkaart 2024 voor Jan Jansen als verstuurd gemarkeerd",
+                    "Sam",
+                    "2026-04-10T09:00:00Z",
+                ),
+                (
+                    "christmas_card_removed",
+                    "Markering kerstkaart 2024 voor Jan Jansen verwijderd",
+                    "Sam",
+                    "2026-04-10T09:06:00Z",
+                ),
+                (
+                    "christmas_card_added",
+                    "Kerstkaart 2025 voor Jan Jansen als verstuurd gemarkeerd",
+                    "Sam",
+                    "2026-04-10T10:00:00Z",
+                ),
+                (
+                    "christmas_card_removed",
+                    "Markering kerstkaart 2025 voor Jan Jansen verwijderd",
+                    "Alex",
+                    "2026-04-10T10:01:00Z",
+                ),
+            ):
+                self.database.record_activity(
+                    connection, action, None, summary, actor, created_at
+                )
+        activities = self.database.list_activities()
+        self.assertEqual(len(activities), 3)
+        self.assertEqual(sum(activity["count"] for activity in activities), 4)
+        self.assertEqual(self.database.count_activities(), 3)
 
     def test_activities_group_by_actor_action_and_24_hour_window(self):
         with self.database.connection() as connection:
