@@ -60,7 +60,7 @@ class ValidationAndFormatTests(unittest.TestCase):
             normalize_address({"firstName": "Jan", "category": "onbekend"})
         self.assertEqual(normalize_address({"firstName": "Jan"})["category"], "overig")
 
-    def test_labeled_text_round_trip(self):
+    def test_text_export_is_card_format_without_labels(self):
         original = {
             "id": 4,
             "firstName": "Jan",
@@ -72,12 +72,13 @@ class ValidationAndFormatTests(unittest.TestCase):
             "category": "familie",
             "christmasYears": [2024, 2025],
         }
-        entries = parse_import_text(addresses_to_text([original]))
-        normalized = normalize_address(entries[0])
-        self.assertEqual(normalized["first_name"], "Jan")
-        self.assertEqual(normalized["house_number"], "12")
-        self.assertEqual(normalized["category"], "familie")
-        self.assertEqual(normalized["christmas_years"], [2024, 2025])
+        text = addresses_to_text([original])
+        self.assertEqual(text, "Jan Jansen\nDorpsstraat 12\n1234 AB Amsterdam")
+        self.assertNotIn("Voornaam:", text)
+        self.assertNotIn("Categorie:", text)
+        self.assertNotIn("Kerstkaartjaren:", text)
+        self.assertNotIn("familie", text)
+        self.assertNotIn("2024", text)
 
     def test_xlsx_export_is_a_valid_zip_with_address_data(self):
         import zipfile
@@ -540,8 +541,10 @@ class ApiTests(unittest.TestCase):
         self.assertIn("adressen.xlsx", headers["Content-Disposition"])
         status, body, headers = self.request("GET", "/api/export?format=txt")
         self.assertEqual(status, 200)
-        self.assertIn("Jan", body.decode("utf-8"))
-        self.assertIn("familie", body.decode("utf-8"))
+        self.assertIn("Jan Jansen", body.decode("utf-8"))
+        self.assertIn("Dorpsstraat 12", body.decode("utf-8"))
+        self.assertNotIn("familie", body.decode("utf-8"))
+        self.assertNotIn("Voornaam:", body.decode("utf-8"))
         self.assertIn("attachment", headers["Content-Disposition"])
         status, error, _ = self.json_request("GET", "/api/export?format=csv")
         self.assertEqual(status, 400)
