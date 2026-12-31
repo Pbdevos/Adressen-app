@@ -13,6 +13,14 @@ const state = {
 };
 
 const byId = id => document.getElementById(id);
+const on = (id, type, handler) => {
+  const element = byId(id);
+  if (element) {
+    element.addEventListener(type, handler);
+  } else {
+    console.warn(`Element #${id} ontbreekt; event '${type}' niet gekoppeld.`);
+  }
+};
 const currentYear = new Date().getFullYear();
 const CATEGORIES = {
   familie: "Familie",
@@ -494,6 +502,10 @@ async function expandActivities() {
 
 function bindCollapsible(id, key, defaultOpen) {
   const panel = byId(id);
+  if (!panel) {
+    console.warn(`Element #${id} ontbreekt; paneel niet gekoppeld.`);
+    return;
+  }
   const saved = storageGet(key);
   panel.open = saved === null ? defaultOpen : saved === "1";
   panel.addEventListener("toggle", () => {
@@ -894,43 +906,43 @@ function bindEvents() {
   document.querySelectorAll(".tab").forEach(tab => {
     tab.addEventListener("click", () => setView(tab.dataset.view));
   });
-  byId("theme-select").addEventListener("change", event => applyTheme(event.target.value));
-  byId("push-enabled").addEventListener("change", setPushEnabled);
-  byId("push-periodic").addEventListener("change", setPushPeriodic);
-  byId("push-test").addEventListener("click", testPushNotification);
-  byId("push-info").addEventListener("click", () => byId("push-info-dialog").showModal());
+  on("theme-select", "change", event => applyTheme(event.target.value));
+  on("push-enabled", "change", setPushEnabled);
+  on("push-periodic", "change", setPushPeriodic);
+  on("push-test", "click", testPushNotification);
+  on("push-info", "click", () => byId("push-info-dialog").showModal());
   ["close-push-info", "confirm-push-info"].forEach(id => {
-    byId(id).addEventListener("click", () => byId("push-info-dialog").close());
+    on(id, "click", () => byId("push-info-dialog").close());
   });
-  byId("push-info-dialog").addEventListener("click", event => {
+  on("push-info-dialog", "click", event => {
     if (event.target === byId("push-info-dialog")) {
       byId("push-info-dialog").close();
     }
   });
-  byId("user-name").addEventListener("change", event => {
+  on("user-name", "change", event => {
     const value = event.target.value.trim() || "Lokale gebruiker";
     event.target.value = value;
     storageSet("adressen-user", value);
     renderUserProfile();
   });
-  byId("add-address").addEventListener("click", () => openAddressDialog());
-  byId("address-form").addEventListener("submit", saveAddress);
-  byId("close-address").addEventListener("click", closeAddressDialog);
-  byId("cancel-address").addEventListener("click", closeAddressDialog);
-  byId("address-dialog").addEventListener("click", event => {
+  on("add-address", "click", () => openAddressDialog());
+  on("address-form", "submit", saveAddress);
+  on("close-address", "click", closeAddressDialog);
+  on("cancel-address", "click", closeAddressDialog);
+  on("address-dialog", "click", event => {
     if (event.target === byId("address-dialog")) {
       closeAddressDialog();
     }
   });
-  byId("search").addEventListener("input", renderAddresses);
-  byId("search").addEventListener("change", renderAddresses);
+  on("search", "input", renderAddresses);
+  on("search", "change", renderAddresses);
   document.querySelectorAll(".sort-button").forEach(button => {
     button.addEventListener("click", () => {
       state.sortBy = button.dataset.sort;
       renderAddresses();
     });
   });
-  byId("card-toggle").addEventListener("click", () => {
+  on("card-toggle", "click", () => {
     state.cardFilterActive = !state.cardFilterActive;
     renderAddresses();
   });
@@ -947,12 +959,12 @@ function bindEvents() {
       renderCards();
     }
   };
-  byId("card-year").addEventListener("change", changeCardYear);
-  byId("card-filter-year").addEventListener("change", changeCardYear);
-  byId("activity-more").addEventListener("click", expandActivities);
+  on("card-year", "change", changeCardYear);
+  on("card-filter-year", "change", changeCardYear);
+  on("activity-more", "click", expandActivities);
   bindCollapsible("activity-panel", "adressen-activity-open", true);
   bindCollapsible("import-panel", "adressen-import-open", false);
-  byId("copy-all").addEventListener("click", async () => {
+  on("copy-all", "click", async () => {
     try {
       await copyText(allAddressesToText());
       showToast("Alle adressen gekopieerd.");
@@ -961,12 +973,12 @@ function bindEvents() {
     }
   });
   ["xlsx", "text"].forEach(format => {
-    byId(`download-${format}`).addEventListener("click", () => {
+    on(`download-${format}`, "click", () => {
       downloadExport(format).catch(error => showToast(error.message, true));
     });
   });
-  byId("run-import").addEventListener("click", runImport);
-  byId("import-file").addEventListener("change", async event => {
+  on("run-import", "click", runImport);
+  on("import-file", "change", async event => {
     const file = event.target.files[0];
     if (!file) {
       return;
