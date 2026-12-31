@@ -43,7 +43,7 @@
     <section id="view-addresses" class="view">
       <details id="activity-panel" class="activity-panel" aria-labelledby="activity-heading" open>
         <summary class="activity-heading">
-          <span id="activity-heading">Laatste updates</span>
+          <span id="activity-heading">Laatste updates (0)</span>
           <span class="activity-chevron" aria-hidden="true">▾</span>
         </summary>
         <div class="activity-content">
@@ -63,15 +63,18 @@
         </label>
         <div class="field">
           <span>Kerstkaart</span>
-          <button type="button" id="card-toggle" class="filter-toggle" aria-pressed="false"></button>
+          <div class="christmas-filter-controls">
+            <button type="button" id="card-toggle" class="filter-toggle card-toggle" aria-pressed="false" aria-label="Toon alleen verstuurde kerstkaarten" title="Toon alleen verstuurde kerstkaarten"><span aria-hidden="true">🎄</span></button>
+            <select id="card-filter-year" class="card-filter-year" aria-label="Jaar voor het kerstkaartfilter"></select>
+          </div>
         </div>
-        <label class="field">
+        <div class="field">
           <span>Sorteer op</span>
-          <select id="sort-filter">
-            <option value="lastName">Achternaam (A-Z)</option>
-            <option value="firstName">Voornaam (A-Z)</option>
-          </select>
-        </label>
+          <div class="sort-buttons" role="group" aria-label="Sorteer op">
+            <button type="button" class="sort-button" data-sort="firstName" aria-pressed="false">Voornaam</button>
+            <button type="button" class="sort-button" data-sort="lastName" aria-pressed="true">Achternaam</button>
+          </div>
+        </div>
       </div>
       <div id="address-list" class="address-list"></div>
       <div id="address-empty" class="empty-state" hidden>

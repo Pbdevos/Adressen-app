@@ -8,7 +8,8 @@ const state = {
   editingId: null,
   cardYear: new Date().getFullYear(),
   cardFilterActive: false,
-  cardCategory: "all"
+  cardCategory: "all",
+  sortBy: "lastName"
 };
 
 const byId = id => document.getElementById(id);
@@ -214,11 +215,13 @@ function fillYearSelect(select, years, includeAll = false) {
 
 function renderYearFilters() {
   const years = availableYears();
-  fillYearSelect(byId("card-year"), years, false);
-  if (![...byId("card-year").options].some(option => option.value === String(state.cardYear))) {
+  if (!years.includes(state.cardYear)) {
     state.cardYear = years[0] || currentYear;
-    byId("card-year").value = String(state.cardYear);
   }
+  [byId("card-year"), byId("card-filter-year")].forEach(select => {
+    fillYearSelect(select, years, false);
+    select.value = String(state.cardYear);
+  });
 }
 
 function renderCardCategoryFilter() {
@@ -243,7 +246,7 @@ function renderCardCategoryFilter() {
 
 function filteredAddresses() {
   const query = byId("search").value.trim().toLocaleLowerCase("nl");
-  const sortBy = byId("sort-filter").value;
+  const sortBy = state.sortBy;
   const filtered = state.addresses.filter(address => {
     const searchable = [
       address.firstName, address.lastName, address.street, address.houseNumber,
@@ -252,7 +255,7 @@ function filteredAddresses() {
     if (query && !searchable.includes(query)) {
       return false;
     }
-    if (state.cardFilterActive && !(address.christmasYears || []).includes(currentYear)) {
+    if (state.cardFilterActive && !(address.christmasYears || []).includes(state.cardYear)) {
       return false;
     }
     return true;
@@ -286,7 +289,22 @@ function actionButton(label, icon, className, handler) {
   return button;
 }
 
+function renderAddressFilterState() {
+  const toggle = byId("card-toggle");
+  const action = state.cardFilterActive ? "Verwijder" : "Toon";
+  const label = `${action} filter voor verstuurde kerstkaarten in ${state.cardYear}`;
+  toggle.setAttribute("aria-pressed", String(state.cardFilterActive));
+  toggle.setAttribute("aria-label", label);
+  toggle.title = label;
+  document.querySelectorAll(".sort-button").forEach(button => {
+    const active = button.dataset.sort === state.sortBy;
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-pressed", String(active));
+  });
+}
+
 function renderAddresses() {
+  renderAddressFilterState();
   const addresses = filteredAddresses();
   const total = state.addresses.length;
   const totalLabel = `${total} ${total === 1 ? "adres" : "adressen"} totaal`;
@@ -348,6 +366,7 @@ function renderCards() {
   const select = byId("card-year");
   if (select.value) {
     state.cardYear = Number(select.value);
+    byId("card-filter-year").value = select.value;
   }
   const year = state.cardYear;
   const category = state.cardCategory;
@@ -400,6 +419,7 @@ async function toggleYear(addressId, year, present) {
 }
 
 function renderActivities() {
+  byId("activity-heading").textContent = `Laatste updates (${state.activityTotal})`;
   const activities = state.activitiesExpanded ? state.activities : state.activities.slice(0, 3);
   const list = byId("activity-list");
   const more = byId("activity-more");
@@ -902,20 +922,36 @@ function bindEvents() {
       closeAddressDialog();
     }
   });
-  ["search", "sort-filter"].forEach(id => {
-    byId(id).addEventListener("input", renderAddresses);
-    byId(id).addEventListener("change", renderAddresses);
+  byId("search").addEventListener("input", renderAddresses);
+  byId("search").addEventListener("change", renderAddresses);
+  document.querySelectorAll(".sort-button").forEach(button => {
+    button.addEventListener("click", () => {
+      state.sortBy = button.dataset.sort;
+      renderAddresses();
+    });
   });
-  byId("card-toggle").textContent = `Kaart gestuurd kerst ${currentYear}`;
   byId("card-toggle").addEventListener("click", () => {
     state.cardFilterActive = !state.cardFilterActive;
-    byId("card-toggle").setAttribute("aria-pressed", String(state.cardFilterActive));
     renderAddresses();
   });
+  const changeCardYear = event => {
+    const year = Number(event.target.value);
+    if (!year) {
+      return;
+    }
+    state.cardYear = year;
+    byId("card-year").value = String(year);
+    byId("card-filter-year").value = String(year);
+    renderAddresses();
+    if (state.view === "cards") {
+      renderCards();
+    }
+  };
+  byId("card-year").addEventListener("change", changeCardYear);
+  byId("card-filter-year").addEventListener("change", changeCardYear);
   byId("activity-more").addEventListener("click", expandActivities);
   bindCollapsible("activity-panel", "adressen-activity-open", true);
   bindCollapsible("import-panel", "adressen-import-open", false);
-  byId("card-year").addEventListener("change", renderCards);
   byId("copy-all").addEventListener("click", async () => {
     try {
       await copyText(allAddressesToText());

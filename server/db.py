@@ -64,6 +64,8 @@ UPDATE_DETAIL_GROUPS = (
     ("kerstkaartjaren", ("christmas_years",)),
 )
 UPDATE_DETAIL_LABELS = tuple(label for label, _ in UPDATE_DETAIL_GROUPS)
+CARD_ACTIVITY_ACTIONS = {"christmas_card_added", "christmas_card_removed"}
+CARD_REVERSAL_WINDOW = timedelta(minutes=5)
 
 
 class NotFoundError(Exception):
@@ -204,7 +206,35 @@ def activity_timestamp(row):
     return datetime.fromisoformat(row["created_at"].replace("Z", "+00:00"))
 
 
+def without_accidental_card_updates(rows):
+    latest_card_updates = {}
+    hidden_ids = set()
+    ordered_rows = sorted(rows, key=lambda row: (activity_timestamp(row), row["id"]))
+    for row in ordered_rows:
+        if row["action"] not in CARD_ACTIVITY_ACTIONS:
+            continue
+        name, year = activity_card_details(row)
+        if year is None:
+            continue
+        address_key = row["address_id"] if row["address_id"] is not None else name
+        key = (row["actor"], address_key, year)
+        previous = latest_card_updates.get(key)
+        if (
+            row["action"] == "christmas_card_removed"
+            and previous is not None
+            and previous["action"] == "christmas_card_added"
+        ):
+            elapsed = activity_timestamp(row) - activity_timestamp(previous)
+            if timedelta(0) <= elapsed <= CARD_REVERSAL_WINDOW:
+                hidden_ids.update((previous["id"], row["id"]))
+                latest_card_updates.pop(key, None)
+                continue
+        latest_card_updates[key] = row
+    return [row for row in rows if row["id"] not in hidden_ids]
+
+
 def group_activities(rows):
+    rows = without_accidental_card_updates(rows)
     groups = []
     latest_groups = {}
     ordered_rows = sorted(
@@ -561,7 +591,7 @@ class Database:
     def count_activities(self):
         with self.connection() as connection:
             rows = connection.execute(
-                "SELECT id, actor, action, created_at FROM activities ORDER BY created_at DESC, id DESC"
+                "SELECT * FROM activities ORDER BY created_at DESC, id DESC"
             ).fetchall()
         return len(group_activities(rows))
 
