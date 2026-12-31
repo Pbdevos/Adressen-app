@@ -117,7 +117,7 @@ class UiV02Tests(unittest.TestCase):
 
     def test_activity_more_button_loads_all_activities(self):
         self.assertIn("async function expandActivities()", self.js)
-        self.assertIn('byId("activity-more").addEventListener("click", expandActivities)', self.js)
+        self.assertIn('on("activity-more", "click", expandActivities)', self.js)
         expand = self.js.split("async function expandActivities()", 1)[1].split("function bindCollapsible", 1)[0]
         self.assertIn("state.activitiesExpanded = true;", expand)
         self.assertIn("await loadActivities();", expand)
@@ -229,18 +229,27 @@ class UiV02Tests(unittest.TestCase):
         self.assertIn("<h1>Adressen</h1>", header)
         self.assertIn("🦊", header)
         self.assertIn("Familie de Vos", header)
-        self.assertIn('<footer class="app-footer">Versie v1.5.0</footer>', self.html)
-        self.assertIn('CACHE_NAME = "adressen-shell-v1.5.0"', self.sw)
+        self.assertIn('<footer class="app-footer">Versie v1.6.0</footer>', self.html)
+        self.assertIn('CACHE_NAME = "adressen-shell-v1.6.0"', self.sw)
 
     def test_shell_assets_are_versioned_and_init_errors_are_caught(self):
-        self.assertIn('href="/styles.css?v=1.5.0"', self.html)
-        self.assertIn('src="/app.js?v=1.5.0"', self.html)
-        self.assertIn('"/styles.css?v=1.5.0"', self.sw)
-        self.assertIn('"/app.js?v=1.5.0"', self.sw)
+        self.assertIn('href="/styles.css?v=1.6.0"', self.html)
+        self.assertIn('src="/app.js?v=1.6.0"', self.html)
+        self.assertIn('"/styles.css?v=1.6.0"', self.sw)
+        self.assertIn('"/app.js?v=1.6.0"', self.sw)
         self.assertIn(
             'async function init() {\n  try {\n    const savedTheme = storageGet("adressen-theme");',
             self.js,
         )
+
+    def test_event_binding_skips_missing_elements(self):
+        helper = self.js.split("const on = (id, type, handler) => {", 1)[1].split("};", 1)[0]
+        self.assertIn("const element = byId(id);", helper)
+        self.assertIn("if (element) {", helper)
+        self.assertIn("element.addEventListener(type, handler);", helper)
+        self.assertNotIn("byId(id).addEventListener", self.js)
+        bind = self.js.split("function bindCollapsible(id, key, defaultOpen) {", 1)[1].split("async function refreshData", 1)[0]
+        self.assertIn("if (!panel) {", bind)
 
     def test_mobile_safe_area_uses_the_active_theme_background(self):
         self.assertIn('content="width=device-width, initial-scale=1, viewport-fit=cover"', self.html)
@@ -272,12 +281,12 @@ class UiV02Tests(unittest.TestCase):
         self.assertIn("outline: 3px solid var(--primary)", self.css)
 
     def test_pwa_icons_are_versioned_and_match_their_dimensions(self):
-        self.assertIn('<link rel="icon" href="/icon-192.png?v=1.5.0" type="image/png">', self.html)
-        self.assertIn('<link rel="apple-touch-icon" href="/icon-192.png?v=1.5.0">', self.html)
+        self.assertIn('<link rel="icon" href="/icon-192.png?v=1.6.0" type="image/png">', self.html)
+        self.assertIn('<link rel="apple-touch-icon" href="/icon-192.png?v=1.6.0">', self.html)
         purposes = set()
         for icon in self.manifest["icons"]:
             src = icon["src"]
-            self.assertTrue(src.endswith("?v=1.5.0"))
+            self.assertTrue(src.endswith("?v=1.6.0"))
             path = ROOT / "public" / src.split("?", 1)[0].lstrip("/")
             data = path.read_bytes()
             self.assertEqual(data[:8], b"\x89PNG\r\n\x1a\n")
@@ -383,7 +392,7 @@ class UiV02Tests(unittest.TestCase):
         self.assertNotIn('id="card-filter"', self.html)
         self.assertIn("state.cardFilterActive = !state.cardFilterActive;", self.js)
         self.assertIn('toggle.setAttribute("aria-pressed", String(state.cardFilterActive));', self.js)
-        self.assertIn('byId("card-filter-year").addEventListener("change", changeCardYear);', self.js)
+        self.assertIn('on("card-filter-year", "change", changeCardYear);', self.js)
         filtered = self.js.split("function filteredAddresses()", 1)[1].split("const ACTION_ICONS", 1)[0]
         self.assertIn("if (state.cardFilterActive && !(address.christmasYears || []).includes(state.cardYear))", filtered)
         toggle = self.css_rule(".card-toggle")

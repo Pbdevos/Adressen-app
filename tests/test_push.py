@@ -348,9 +348,9 @@ class PushUiTests(unittest.TestCase):
         self.assertIn('method: "DELETE"', self.js)
         self.assertIn('timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"', self.js)
         self.assertIn("savePushSubscription(subscription, false)", self.js)
-        self.assertIn('byId("push-enabled").addEventListener("change", setPushEnabled)', self.js)
-        self.assertIn('byId("push-periodic").addEventListener("change", setPushPeriodic)', self.js)
-        self.assertIn('byId("push-test").addEventListener("click", testPushNotification)', self.js)
+        self.assertIn('on("push-enabled", "change", setPushEnabled)', self.js)
+        self.assertIn('on("push-periodic", "change", setPushPeriodic)', self.js)
+        self.assertIn('on("push-test", "click", testPushNotification)', self.js)
         self.assertIn('api("/api/push/test"', self.js)
         self.assertIn("await loadPushStatus();", self.js)
 

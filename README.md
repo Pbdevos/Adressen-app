@@ -16,7 +16,7 @@ Een eenvoudige, Nederlandstalige PWA voor twee gebruikers om adressen van famili
 - Import van JSON, CSV, TSV en gelabelde tekst; export als Excel (.xlsx) en tekst.
 - Installeerbare fullscreen-PWA met een offline shell. Adresgegevens zelf zijn alleen online beschikbaar omdat ze centraal op de NAS staan.
 - Optionele Web Push met een aparte hoofdschakelaar, een directe testknop en een optionele automatische test elke vijf minuten, ook als de app gesloten is.
-- Versie **v1.5.0** onderin de app.
+- Versie **v1.6.0** onderin de app.
 
 De thema's gebruiken CSS-variabelen en zijn daarom eenvoudig aan te passen. De sneeuwanimatie wordt uitgeschakeld wanneer de gebruiker verminderde beweging heeft ingesteld.
 
