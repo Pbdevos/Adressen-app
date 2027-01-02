@@ -112,17 +112,10 @@ function addressLines(address) {
 }
 
 function addressToText(address) {
-  const years = [...(address.christmasYears || [])].sort((a, b) => a - b).join(", ");
   return [
-    `Voornaam: ${address.firstName || ""}`,
-    `Achternaam: ${address.lastName || ""}`,
-    `Straat: ${address.street || ""}`,
-    `Huisnummer: ${address.houseNumber || ""}`,
-    `Postcode: ${address.postalCode || ""}`,
-    `Plaats: ${address.city || ""}`,
-    `Categorie: ${address.category || "overig"}`,
-    `Kerstkaartjaren: ${years}`
-  ].join("\n");
+    fullName(address),
+    ...addressLines(address)
+  ].filter(Boolean).join("\n");
 }
 
 function allAddressesToText() {

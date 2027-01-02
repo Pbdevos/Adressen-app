@@ -92,12 +92,25 @@ def parse_import_text(text):
 
 
 def address_to_text(address):
-    lines = [f"{label}: {field_value(address, field)}" for field, label in LABELS]
-    years = field_value(address, "christmas_years") or []
-    if not isinstance(years, (list, tuple, set)):
-        years = [years]
-    lines.append(f"Kerstkaartjaren: {', '.join(str(year) for year in sorted(years))}")
-    return "\n".join(lines)
+    name = " ".join(
+        part for part in (
+            field_value(address, "first_name"),
+            field_value(address, "last_name"),
+        ) if part
+    ) or "Naamloos"
+    street = " ".join(
+        part for part in (
+            field_value(address, "street"),
+            field_value(address, "house_number"),
+        ) if part
+    )
+    place = " ".join(
+        part for part in (
+            field_value(address, "postal_code"),
+            field_value(address, "city"),
+        ) if part
+    )
+    return "\n".join(line for line in (name, street, place) if line)
 
 
 def addresses_to_text(addresses):

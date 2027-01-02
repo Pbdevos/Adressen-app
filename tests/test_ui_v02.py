@@ -537,7 +537,9 @@ class UiV02Tests(unittest.TestCase):
         self.assertIn("#3b82f6", self.css_rule(".category-familie"))
         self.assertIn("#22c55e", self.css_rule(".category-vrienden"))
         self.assertIn("#9ca3af", self.css_rule(".category-overig"))
-        self.assertIn('`Categorie: ${address.category || "overig"}`', self.js)
+        self.assertIn('fullName(address)', self.js)
+        self.assertNotIn('Categorie: ${address.category', self.js)
+        self.assertNotIn('Kerstkaartjaren:', self.js)
 
     def test_all_static_javascript_ids_exist(self):
         ids = set(re.findall(r'\bid="([^"]+)"', self.html))
